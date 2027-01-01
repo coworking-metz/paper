@@ -1,8 +1,7 @@
-name: Tests
+name: Run tests
 
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
   pull_request:
 
 permissions:

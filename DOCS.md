@@ -109,15 +109,9 @@ The service runs on any Linux machine with Docker and the Compose plugin (`docke
 
 ### Updates
 
-`.github/workflows/docker.yml` builds the image for `linux/amd64` and pushes it to `ghcr.io/coworking-metz/paper` (a public package: the host pulls it without logging in):
+`.github/workflows/docker.yml` builds the image for `linux/amd64` on every push to `main`, or by hand (Actions › Docker image › Run workflow, on `main` only: a run on another branch is skipped), and pushes it to `ghcr.io/coworking-metz/paper` (a public package: the host pulls it without logging in) as `latest` and `sha-<commit>`. Pull requests are checked by the Tests workflow (`test.yml`); on `main`, the image build runs the typecheck and the tests itself.
 
-| Event | Tags |
-| ----- | ---- |
-| Push to `main` | `latest`, `sha-<commit>` |
-| Tag `v1.2.3` | `1.2.3`, `1.2`, `sha-<commit>` |
-| Pull request | built and tested, not pushed |
-
-The image build runs the typecheck and the tests. To support an ARM host later, add `linux/arm64` to `platforms` and a `docker/setup-qemu-action` step.
+To support an ARM host later, add `linux/arm64` to `platforms` and a `docker/setup-qemu-action` step.
 
 **Automatic update on the host:** a cron job pulls the image and recreates the container only when it changed:
 
@@ -127,7 +121,7 @@ The image build runs the typecheck and the tests. To support an ARM host later, 
 
 - The host needs only `compose.yaml` and `.env`, no checkout, and opens no port to GitHub.
 - A failed build publishes nothing, so a broken commit never reaches the host; the `HEALTHCHECK` then shows whether the new container is healthy (`docker compose ps`).
-- **Roll back or pin:** `PAPER_TAG=sha-1a2b3c4` (or `1.2.3`) in `.env`, then `docker compose up -d`. Remove it to follow `latest` again.
+- **Roll back or pin:** `PAPER_TAG=sha-1a2b3c4` in `.env`, then `docker compose up -d`. Remove it to follow `latest` again.
 
 ### Configuration
 
