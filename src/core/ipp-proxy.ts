@@ -172,6 +172,7 @@ export class IppProxy {
         rawAttr('printer-name', TAG.name, this.o.name),
         rawAttr('printer-info', TAG.text, this.o.name),
         rawAttr('printer-dns-sd-name', TAG.name, this.o.name),
+        rawAttr('printer-more-info', TAG.uri, `http://${new URL(publicUrl).host}/`),
       ].map((a) => [a.name, a]),
     );
   }
