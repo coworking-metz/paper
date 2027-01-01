@@ -98,7 +98,7 @@ describe('IPP proxy', () => {
     expect(p['uri-authentication-supported']).toEqual(['none']);
     expect(p['printer-uuid']).toEqual([`urn:uuid:${stableUuid('paper')}`]);
     expect(p['printer-name']).toEqual(['paper']);
-    expect(p['printer-more-info']).toEqual([`http://${new URL(device!.esclUrl).host}/`]);
+    expect(p['printer-more-info']).toEqual([`http://${new URL(PUBLIC).host}/`]);
     expect(p['printer-make-and-model']).toEqual(['Fake Printer 3000']);
     expect(p['copies-supported']).toEqual([{ lower: 1, upper: 999 }]);
     expect(p['media-col-default']).toEqual([{ 'media-type': ['stationery'] }]);
