@@ -171,7 +171,7 @@ export function buildApp(cfg: Config, s: Services, logger?: Logger) {
     const bodyLimit = cfg.maxUploadBytes + 1024 * 1024;
     app.addContentTypeParser('application/ipp', { parseAs: 'buffer', bodyLimit }, (_req, body, done) => done(null, body));
     app.post(ipp.path, { bodyLimit }, async (req, reply) =>
-      reply.header('Content-Type', 'application/ipp').send(await ipp.handle(req.body as Buffer, `ipp://${req.host}${ipp.path}`, clientAddress(req))),
+      reply.header('Content-Type', 'application/ipp').send(await ipp.handle(req.body as Buffer, `ipp://${req.hostname}:${req.port ?? 80}${ipp.path}`, clientAddress(req))),
     );
     if (ipp.status().dryRun) {
       app.get('/api/shared/documents', async (_req, reply) => {

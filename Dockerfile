@@ -11,7 +11,9 @@ RUN npm run build && npm run typecheck && npm test
 
 # ---- runtime
 FROM node:24-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ghostscript && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ghostscript libcap2-bin \
+  && setcap cap_net_bind_service=+ep "$(readlink -f /usr/local/bin/node)" \
+  && apt-get purge -y libcap2-bin && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     TZ=Europe/Paris \
     PORT=3000

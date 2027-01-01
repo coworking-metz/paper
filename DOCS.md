@@ -62,7 +62,7 @@ With `SHARED_PRINTER=true`, paper also shows up on the network as a printer of i
 - **Relay:** IPP requests received on the device's path (e.g. `POST /ipp/print`) are forwarded to the device, and its answers sent back. The document is not converted: the client picks a format from the device's own `document-format-supported`. Attributes are kept byte for byte (`decodeRaw` / `encodeRaw`), collections and unknown attributes included. Only these change:
   - `ipp://` / `ipps://` URIs (`printer-uri`, `job-uri`…) point to the device on the way in, to paper on the way out.
   - `job-name`, `document-name`, `requesting-user-name` and `job-originating-user-name` become `paper`, both ways: no file name reaches the device, the logs or other users' job lists.
-  - In printer attributes: `printer-uri-supported` is paper's own URL with no TLS (`uri-security-supported` = `none`), and `printer-uuid`, `printer-name`, `printer-info`, `printer-dns-sd-name` are paper's, and `printer-more-info` (the "printer web page" link of client settings) is paper's web page.
+  - In printer attributes: `printer-uri-supported` is paper's own URL, always with its port (a `Host` header without one means 80, while an `ipp://` URI without one means 631), with no TLS (`uri-security-supported` = `none`), and `printer-uuid`, `printer-name`, `printer-info`, `printer-dns-sd-name` are paper's, and `printer-more-info` (the "printer web page" link of client settings) is paper's web page.
   - The answer uses the IPP version of the request, whatever the device answers.
 - **Stable identity:** the UUID is derived from `SHARED_PRINTER_NAME` only, so clients see the same printer after a device change. A client that cached the old capabilities (e.g. duplex) may need the printer removed and added again.
 - **Dry run** (`SHARED_PRINTER_DRY_RUN=true`): nothing is sent to the printer but `Get-Printer-Attributes`, so clients still see the real capabilities. paper answers the job operations itself (`Print-Job`, `Create-Job` + `Send-Document`, `Get-Job-Attributes`, `Get-Jobs`, `Validate-Job`, `Cancel-Job`…: every job is at once `completed`), and any other operation with `server-error-operation-not-supported`. The last 20 documents, 256 MB at most (the newest one always), are kept in memory, with their copies, sides, color and size, and listed in the *Shared printer* panel of the print page (`GET /api/shared/documents`, `GET /api/shared/documents/:id`). Anyone who can open the web page can read them: use it to test, not in production. A restart forgets them.
@@ -95,7 +95,7 @@ See the [README](README.md) for the quick start.
 - **Logs:** `docker compose logs -f`. One JSON line per event, never any content nor file name.
 - **Client address:** print, scan and unblock events carry the IP address of the client (`client`), from the web page as from the shared printer and scanner, and show it in the service log of the page. It is the TCP peer address (`X-Forwarded-For` is not trusted): behind a reverse proxy, or with Docker's userland proxy in bridge mode, it may be the proxy's address. IPv4-mapped IPv6 addresses (`::ffff:a.b.c.d`) are shown as IPv4.
 - **Reserve the printer's IP in the router's DHCP.** Otherwise, update `.env` and run `docker compose up -d` after every IP change. `.local` (mDNS) names do not resolve reliably inside a Linux container.
-- **Port:** the container uses the host's network: set `PORT` in `.env` to listen on another port.
+- **Port:** the container uses the host's network and listens on port **80** (`PORT` in `compose.yaml`); set `PORT` in `.env` to use another one. It runs as the unprivileged `node` user: the image grants the `node` binary only the right to bind a port below 1024 (`setcap cap_net_bind_service`).
 
 ### Host
 
@@ -104,7 +104,7 @@ The service runs on any Linux machine with Docker and the Compose plugin (`docke
 - **Bridged network:** the VM's virtual switch must be in bridge mode, not NAT, so the VM gets its own LAN address (reserve it in the router's DHCP) and mDNS multicast reaches the clients. Behind NAT, nothing can be announced and clients cannot reach the VM.
 - **Autostart:** start the VM with the NAS; `restart: unless-stopped` starts the container with Docker.
 - **mDNS responder:** paper answers mDNS itself. If `avahi-daemon` runs in the VM (Ubuntu Desktop installs it, Server does not), keep the VM's host name different from the shared printer and scanner names, or stop it (`sudo systemctl disable --now avahi-daemon`).
-- **Firewall:** if `ufw` is on, allow `PORT`/tcp (3000 by default) and `5353`/udp (mDNS).
+- **Firewall:** if `ufw` is on, allow `PORT`/tcp (80 by default) and `5353`/udp (mDNS).
 - **Resources:** 1 vCPU and 1 GB of RAM are plenty; a print is held in memory up to `MAX_UPLOAD_MB`, and the dry run keeps up to 256 MB.
 
 ### Updates
@@ -145,7 +145,7 @@ Everything is set through environment variables. See [`.env.example`](.env.examp
 | `MAX_UPLOAD_MB`    | `50`                                 | Maximum size of a file to print. |
 | `DEVICE_TIMEOUT_S` | `10`                                 | Timeout of a request to a device. |
 | `SCAN_TIMEOUT_S`   | `300`                                | Maximum duration of a scan. |
-| `HOST` / `PORT`    | `0.0.0.0` / `3000`                   | HTTP listener. |
+| `HOST` / `PORT`    | `0.0.0.0` / `3000` (`80` in Docker)  | HTTP listener. |
 | `DEFAULT_LANG`     | `fr`                                 | Default language (`fr`, `en`). |
 | `LOG_LEVEL`        | `info`                               | Fastify log level. |
 | `LOG_BUFFER_SIZE`  | `200`                                | Number of events kept for the status panels. |

@@ -89,6 +89,13 @@ describe('IPP proxy', () => {
     expect(JSON.stringify(events.list())).not.toContain('salaries');
   });
 
+  it('announces an explicit port: a Host header without one means 80, not the IPP default 631', async () => {
+    const { app } = await setup();
+    const request = encode({ code: OP.getPrinterAttributes, requestId: 1, groups: [{ tag: GROUP.operation, attrs: [attr('attributes-charset', TAG.charset, 'utf-8')] }] });
+    const res = await app.inject({ method: 'POST', url: '/ipp/print', headers: { 'content-type': 'application/ipp', host: 'paper.test' }, payload: request });
+    expect(groupOf(decode(res.rawPayload), GROUP.printer)['printer-uri-supported']).toEqual(['ipp://paper.test:80/ipp/print']);
+  });
+
   it('presents itself as the shared printer in Get-Printer-Attributes, capabilities passed through', async () => {
     const { send } = await setup();
     const { msg } = await send(OP.getPrinterAttributes, []);
