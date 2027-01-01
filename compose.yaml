@@ -1,0 +1,17 @@
+services:
+  paper:
+    build: .
+    image: paper:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: 3000 # inside the container; change the published port below instead
+    ports:
+      - "3000:3000"
+    # Nothing is ever written to disk: read-only filesystem, /tmp in RAM
+    # (Ghostscript may spool a PDF there when converting for a printer without PDF support).
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m

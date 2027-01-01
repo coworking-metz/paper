@@ -1,0 +1,357 @@
+{
+  "lang": {
+    "name": "English"
+  },
+  "app": {
+    "title": "Print & scan",
+    "theme": "Theme",
+    "language": "Language",
+    "close": "Close",
+    "retry": "Retry"
+  },
+  "theme": {
+    "system": "Auto",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "nav": {
+    "print": "Print",
+    "scan": "Scan"
+  },
+  "status": {
+    "offline": "Offline",
+    "disabled": "Disabled"
+  },
+  "device": {
+    "printer": "Printer",
+    "scanner": "Scanner"
+  },
+  "unit": {
+    "B": "B",
+    "KB": "KB",
+    "MB": "MB"
+  },
+  "print": {
+    "file": {
+      "label": "Document",
+      "choose": "Choose a file",
+      "drop": "or drop it here",
+      "hint": "{types} · {max} MB max",
+      "remove": "Remove file",
+      "missing": "Choose a document to print.",
+      "dropHere": "Drop the file to print it"
+    },
+    "copies": {
+      "label": "Copies",
+      "other": "Other"
+    },
+    "color": {
+      "label": "Color",
+      "color": "Color",
+      "monochrome": "Black & white"
+    },
+    "sides": {
+      "label": "Sides",
+      "one-sided": "One-sided",
+      "two-sided-long-edge": "Two-sided",
+      "two-sided-short-edge": "Two-sided (short edge)"
+    },
+    "media": {
+      "label": "Paper size",
+      "loaded": "loaded",
+      "notLoaded": "This size is not loaded: the printer will ask you to insert the paper."
+    },
+    "orientation": {
+      "label": "Orientation",
+      "auto": "Auto",
+      "portrait": "Portrait",
+      "landscape": "Landscape",
+      "reverse-portrait": "Reverse portrait",
+      "reverse-landscape": "Reverse landscape"
+    },
+    "pages": {
+      "label": "Pages",
+      "placeholder": "All (e.g. 1-3, 5)",
+      "hint": "PDF only."
+    },
+    "numberUp": {
+      "label": "Pages per sheet",
+      "other": "More"
+    },
+    "scaling": {
+      "label": "Scaling",
+      "auto": "Auto",
+      "auto-fit": "Shrink if needed",
+      "fit": "Fit to page",
+      "fill": "Fill page",
+      "none": "Actual size"
+    },
+    "source": {
+      "label": "Tray",
+      "auto": "Auto",
+      "main": "Main tray",
+      "manual": "Manual slot",
+      "by-pass-tray": "Multi-purpose tray",
+      "tray-1": "Tray 1",
+      "tray-2": "Tray 2"
+    },
+    "mediaType": {
+      "label": "Paper type",
+      "stationery": "Plain",
+      "stationery-lightweight": "Thin",
+      "stationery-heavyweight": "Thick",
+      "stationery-bond": "Bond",
+      "recycled": "Recycled",
+      "envelope": "Envelope",
+      "envelope-lightweight": "Thin envelope",
+      "envelope-heavyweight": "Thick envelope",
+      "labels": "Labels",
+      "photographic": "Photo",
+      "photographic-glossy": "Glossy photo",
+      "transparency": "Transparency",
+      "cardstock": "Card stock"
+    },
+    "quality": {
+      "label": "Quality",
+      "draft": "Draft",
+      "normal": "Normal",
+      "high": "High"
+    },
+    "collate": "Collate copies (1, 2, 3 – 1, 2, 3)",
+    "submit": "Print",
+    "sending": "Sending…",
+    "privacy": "The file goes straight to the printer and is then forgotten: it is never stored."
+  },
+  "scan": {
+    "source": {
+      "label": "Source",
+      "platen": "Glass",
+      "adf": "Feeder"
+    },
+    "format": {
+      "label": "Format",
+      "pdf": "PDF",
+      "jpeg": "JPEG"
+    },
+    "color": {
+      "label": "Color",
+      "color": "Color",
+      "grayscale": "Grayscale",
+      "bw": "Black & white"
+    },
+    "resolution": {
+      "label": "Resolution",
+      "value": "{dpi} dpi",
+      "hint": {
+        "100": "draft",
+        "200": "standard",
+        "300": "recommended",
+        "600": "high quality, slow"
+      }
+    },
+    "size": {
+      "label": "Scan area"
+    },
+    "intent": {
+      "label": "Document type",
+      "document": "Document",
+      "text-and-graphic": "Text & images",
+      "photo": "Photo",
+      "preview": "Preview",
+      "object": "Object",
+      "business-card": "Business card"
+    },
+    "binaryRendering": {
+      "label": "Black & white rendering",
+      "halftone": "Halftone (shades)",
+      "threshold": "Threshold (sharp text)"
+    },
+    "adjust": {
+      "brightness": {
+        "label": "Brightness",
+        "min": "Very dark",
+        "low": "Dark",
+        "normal": "Normal",
+        "high": "Light",
+        "max": "Very light"
+      },
+      "contrast": {
+        "label": "Contrast",
+        "min": "Very low",
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High",
+        "max": "Very high"
+      },
+      "compression": {
+        "label": "Compression",
+        "min": "Best quality",
+        "low": "High quality",
+        "normal": "Standard",
+        "high": "Smaller",
+        "max": "Smallest file"
+      },
+      "sharpen": {
+        "label": "Sharpness",
+        "min": "Very soft",
+        "low": "Soft",
+        "normal": "Normal",
+        "high": "Sharp",
+        "max": "Very sharp"
+      },
+      "threshold": {
+        "label": "Black & white threshold",
+        "min": "Very light",
+        "low": "Light",
+        "normal": "Normal",
+        "high": "Dark",
+        "max": "Very dark"
+      },
+      "gamma": {
+        "label": "Gamma",
+        "min": "Very low",
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High",
+        "max": "Very high"
+      },
+      "highlight": {
+        "label": "Highlights",
+        "min": "Very low",
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High",
+        "max": "Very high"
+      },
+      "shadow": {
+        "label": "Shadows",
+        "min": "Very light",
+        "low": "Light",
+        "normal": "Normal",
+        "high": "Deep",
+        "max": "Very deep"
+      },
+      "noiseRemoval": {
+        "label": "Noise reduction",
+        "min": "Very low",
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High",
+        "max": "Very high"
+      },
+      "other": "Other"
+    },
+    "blankPageRemoval": "Remove blank pages",
+    "duplex": "Both sides",
+    "submit": "Scan",
+    "running": "Scanning… {seconds} s",
+    "success": "Scan complete: {n} page. | Scan complete: {n} pages.",
+    "hint": {
+      "platen": "Place the document face down on the glass, aligned to the top left corner.",
+      "adf": "Load the sheets face up in the feeder ({capacity} max).",
+      "zip": "Several pages as JPEG: you will get a ZIP file with one image per page.",
+      "bw": "Black & white is only available as PDF (a JPEG cannot be 1-bit)."
+    },
+    "adf": {
+      "ScannerAdfLoaded": "Paper detected in the feeder",
+      "ScannerAdfEmpty": "Feeder is empty"
+    },
+    "privacy": "Files stay in this page, on your device: nothing is kept on the server. Closing or reloading the page clears them.",
+    "results": {
+      "title": "Scans",
+      "download": "Download",
+      "remove": "Remove",
+      "clear": "Remove all",
+      "pages": "{n} page | {n} pages",
+      "page": "Page {n}"
+    }
+  },
+  "diagnostics": {
+    "model": "Model",
+    "firmware": "Firmware",
+    "url": "Address",
+    "alerts": "Alerts",
+    "none": "None",
+    "accepting": "Accepting jobs",
+    "queued": "Queued jobs",
+    "toner": "Toner",
+    "adf": "Feeder",
+    "formats": "Formats",
+    "yes": "Yes",
+    "no": "No",
+    "unreachable": "Unreachable",
+    "disabled": "Not configured",
+    "jobs": {
+      "title": "Print jobs",
+      "empty": "No recent job.",
+      "id": "#",
+      "state": "State",
+      "created": "Created",
+      "pages": "Pages"
+    },
+    "scanJobs": "Scan jobs",
+    "logs": {
+      "title": "Service log",
+      "empty": "No event since startup."
+    },
+    "reset": {
+      "action": "Unblock the scanner",
+      "hint": "Ends abandoned scans that keep the scanner busy. Pages that were never fetched are discarded.",
+      "done": "{n} job unblocked. | {n} jobs unblocked."
+    },
+    "errors": {
+      "status": "Could not read the device state",
+      "jobs": "Could not read the jobs",
+      "logs": "Could not read the log"
+    }
+  },
+  "state": {
+    "idle": "Ready",
+    "processing": "Busy",
+    "stopped": "Stopped"
+  },
+  "escl": {
+    "Idle": "Ready",
+    "Processing": "Busy",
+    "Testing": "Testing",
+    "Stopped": "Stopped",
+    "Down": "Down"
+  },
+  "adf": {
+    "ScannerAdfLoaded": "Paper loaded",
+    "ScannerAdfEmpty": "Empty",
+    "ScannerAdfJam": "Paper jam",
+    "ScannerAdfDoorOpen": "Cover open"
+  },
+  "job": {
+    "pending": "Pending",
+    "pending-held": "Held",
+    "processing": "Printing",
+    "processing-stopped": "Stopped",
+    "canceled": "Canceled",
+    "aborted": "Failed",
+    "completed": "Completed"
+  },
+  "reason": {
+    "media-empty": "Out of paper",
+    "media-low": "Paper low",
+    "media-jam": "Paper jam",
+    "media-needed": "Paper needed",
+    "toner-low": "Toner low",
+    "toner-empty": "Toner empty",
+    "marker-supply-low": "Toner low",
+    "marker-supply-empty": "Toner empty",
+    "marker-waste-almost-full": "Waste toner box almost full",
+    "marker-waste-full": "Waste toner box full",
+    "door-open": "Cover open",
+    "cover-open": "Cover open",
+    "input-tray-missing": "Paper tray missing",
+    "offline": "Offline",
+    "paused": "Paused",
+    "shutdown": "Shut down",
+    "other": "Other alert"
+  },
+  "error": {
+    "NETWORK": "The service does not answer. Check your connection to the local network."
+  }
+}

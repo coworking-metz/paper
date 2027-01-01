@@ -1,0 +1,357 @@
+{
+  "lang": {
+    "name": "Français"
+  },
+  "app": {
+    "title": "Impression & numérisation",
+    "theme": "Thème",
+    "language": "Langue",
+    "close": "Fermer",
+    "retry": "Réessayer"
+  },
+  "theme": {
+    "system": "Auto",
+    "light": "Clair",
+    "dark": "Sombre"
+  },
+  "nav": {
+    "print": "Imprimer",
+    "scan": "Numériser"
+  },
+  "status": {
+    "offline": "Hors ligne",
+    "disabled": "Désactivé"
+  },
+  "device": {
+    "printer": "Imprimante",
+    "scanner": "Scanner"
+  },
+  "unit": {
+    "B": "o",
+    "KB": "Ko",
+    "MB": "Mo"
+  },
+  "print": {
+    "file": {
+      "label": "Document",
+      "choose": "Choisir un fichier",
+      "drop": "ou glissez-le ici",
+      "hint": "{types} · {max} Mo max",
+      "remove": "Retirer le fichier",
+      "missing": "Choisissez un document à imprimer.",
+      "dropHere": "Déposez le fichier pour l’imprimer"
+    },
+    "copies": {
+      "label": "Copies",
+      "other": "Autre"
+    },
+    "color": {
+      "label": "Couleur",
+      "color": "Couleur",
+      "monochrome": "Noir & blanc"
+    },
+    "sides": {
+      "label": "Faces",
+      "one-sided": "Recto",
+      "two-sided-long-edge": "Recto verso",
+      "two-sided-short-edge": "Recto verso (bord court)"
+    },
+    "media": {
+      "label": "Format du papier",
+      "loaded": "chargé",
+      "notLoaded": "Ce format n’est pas chargé : l’imprimante vous demandera d’insérer le papier."
+    },
+    "orientation": {
+      "label": "Orientation",
+      "auto": "Auto",
+      "portrait": "Portrait",
+      "landscape": "Paysage",
+      "reverse-portrait": "Portrait inversé",
+      "reverse-landscape": "Paysage inversé"
+    },
+    "pages": {
+      "label": "Pages",
+      "placeholder": "Toutes (ex. 1-3, 5)",
+      "hint": "PDF uniquement."
+    },
+    "numberUp": {
+      "label": "Pages par feuille",
+      "other": "Plus"
+    },
+    "scaling": {
+      "label": "Mise à l’échelle",
+      "auto": "Auto",
+      "auto-fit": "Réduire si besoin",
+      "fit": "Ajuster à la page",
+      "fill": "Remplir la page",
+      "none": "Taille réelle"
+    },
+    "source": {
+      "label": "Bac",
+      "auto": "Auto",
+      "main": "Bac principal",
+      "manual": "Fente manuelle",
+      "by-pass-tray": "Bac multi-usage",
+      "tray-1": "Bac 1",
+      "tray-2": "Bac 2"
+    },
+    "mediaType": {
+      "label": "Type de papier",
+      "stationery": "Ordinaire",
+      "stationery-lightweight": "Fin",
+      "stationery-heavyweight": "Épais",
+      "stationery-bond": "Bond",
+      "recycled": "Recyclé",
+      "envelope": "Enveloppe",
+      "envelope-lightweight": "Enveloppe fine",
+      "envelope-heavyweight": "Enveloppe épaisse",
+      "labels": "Étiquettes",
+      "photographic": "Photo",
+      "photographic-glossy": "Photo brillant",
+      "transparency": "Transparent",
+      "cardstock": "Carton"
+    },
+    "quality": {
+      "label": "Qualité",
+      "draft": "Brouillon",
+      "normal": "Normale",
+      "high": "Haute"
+    },
+    "collate": "Assembler les copies (1, 2, 3 – 1, 2, 3)",
+    "submit": "Imprimer",
+    "sending": "Envoi en cours…",
+    "privacy": "Le fichier est transmis directement à l’imprimante puis oublié : il n’est jamais stocké."
+  },
+  "scan": {
+    "source": {
+      "label": "Source",
+      "platen": "Vitre",
+      "adf": "Chargeur"
+    },
+    "format": {
+      "label": "Format",
+      "pdf": "PDF",
+      "jpeg": "JPEG"
+    },
+    "color": {
+      "label": "Couleur",
+      "color": "Couleur",
+      "grayscale": "Gris",
+      "bw": "Noir & blanc"
+    },
+    "resolution": {
+      "label": "Résolution",
+      "value": "{dpi} dpi",
+      "hint": {
+        "100": "brouillon",
+        "200": "standard",
+        "300": "recommandé",
+        "600": "haute qualité, lent"
+      }
+    },
+    "size": {
+      "label": "Zone à numériser"
+    },
+    "intent": {
+      "label": "Type de document",
+      "document": "Document",
+      "text-and-graphic": "Texte et images",
+      "photo": "Photo",
+      "preview": "Aperçu",
+      "object": "Objet",
+      "business-card": "Carte de visite"
+    },
+    "binaryRendering": {
+      "label": "Rendu du noir & blanc",
+      "halftone": "Trame (nuances)",
+      "threshold": "Seuil (texte net)"
+    },
+    "adjust": {
+      "brightness": {
+        "label": "Luminosité",
+        "min": "Très sombre",
+        "low": "Sombre",
+        "normal": "Normale",
+        "high": "Claire",
+        "max": "Très claire"
+      },
+      "contrast": {
+        "label": "Contraste",
+        "min": "Très faible",
+        "low": "Faible",
+        "normal": "Normal",
+        "high": "Fort",
+        "max": "Très fort"
+      },
+      "compression": {
+        "label": "Compression",
+        "min": "Meilleure qualité",
+        "low": "Haute qualité",
+        "normal": "Standard",
+        "high": "Plus léger",
+        "max": "Fichier léger"
+      },
+      "sharpen": {
+        "label": "Netteté",
+        "min": "Très douce",
+        "low": "Douce",
+        "normal": "Normale",
+        "high": "Nette",
+        "max": "Très nette"
+      },
+      "threshold": {
+        "label": "Seuil du noir & blanc",
+        "min": "Très clair",
+        "low": "Clair",
+        "normal": "Normal",
+        "high": "Foncé",
+        "max": "Très foncé"
+      },
+      "gamma": {
+        "label": "Gamma",
+        "min": "Très bas",
+        "low": "Bas",
+        "normal": "Normal",
+        "high": "Haut",
+        "max": "Très haut"
+      },
+      "highlight": {
+        "label": "Hautes lumières",
+        "min": "Très basses",
+        "low": "Basses",
+        "normal": "Normales",
+        "high": "Hautes",
+        "max": "Très hautes"
+      },
+      "shadow": {
+        "label": "Ombres",
+        "min": "Très légères",
+        "low": "Légères",
+        "normal": "Normales",
+        "high": "Marquées",
+        "max": "Très marquées"
+      },
+      "noiseRemoval": {
+        "label": "Réduction du bruit",
+        "min": "Très faible",
+        "low": "Faible",
+        "normal": "Normale",
+        "high": "Forte",
+        "max": "Très forte"
+      },
+      "other": "Autre"
+    },
+    "blankPageRemoval": "Supprimer les pages blanches",
+    "duplex": "Recto verso",
+    "submit": "Numériser",
+    "running": "Numérisation en cours… {seconds} s",
+    "success": "Numérisation terminée : {n} page. | Numérisation terminée : {n} pages.",
+    "hint": {
+      "platen": "Posez le document face vers le bas sur la vitre, calé en haut à gauche.",
+      "adf": "Placez les feuilles face vers le haut dans le chargeur ({capacity} max).",
+      "zip": "Plusieurs pages en JPEG : vous recevrez un fichier ZIP avec une image par page.",
+      "bw": "Le noir & blanc n’existe qu’en PDF (un JPEG ne peut pas être en 1 bit)."
+    },
+    "adf": {
+      "ScannerAdfLoaded": "Papier détecté dans le chargeur",
+      "ScannerAdfEmpty": "Chargeur vide"
+    },
+    "privacy": "Les fichiers restent dans cette page, sur votre appareil : rien n’est conservé sur le serveur. Fermer ou recharger la page les efface.",
+    "results": {
+      "title": "Numérisations",
+      "download": "Télécharger",
+      "remove": "Retirer",
+      "clear": "Tout retirer",
+      "pages": "{n} page | {n} pages",
+      "page": "Page {n}"
+    }
+  },
+  "diagnostics": {
+    "model": "Modèle",
+    "firmware": "Firmware",
+    "url": "Adresse",
+    "alerts": "Alertes",
+    "none": "Aucune",
+    "accepting": "Accepte les travaux",
+    "queued": "Travaux en file",
+    "toner": "Toner",
+    "adf": "Chargeur",
+    "formats": "Formats",
+    "yes": "Oui",
+    "no": "Non",
+    "unreachable": "Injoignable",
+    "disabled": "Non configuré",
+    "jobs": {
+      "title": "Travaux d’impression",
+      "empty": "Aucun travail récent.",
+      "id": "N°",
+      "state": "État",
+      "created": "Créé",
+      "pages": "Pages"
+    },
+    "scanJobs": "Travaux de numérisation",
+    "logs": {
+      "title": "Journal du service",
+      "empty": "Aucun événement depuis le démarrage."
+    },
+    "reset": {
+      "action": "Débloquer le scanner",
+      "hint": "Termine les numérisations abandonnées qui bloquent le scanner. Les pages non récupérées sont supprimées.",
+      "done": "{n} travail débloqué. | {n} travaux débloqués."
+    },
+    "errors": {
+      "status": "Impossible de lire l’état de l’appareil",
+      "jobs": "Impossible de lire les travaux",
+      "logs": "Impossible de lire le journal"
+    }
+  },
+  "state": {
+    "idle": "Prêt",
+    "processing": "Occupé",
+    "stopped": "Arrêté"
+  },
+  "escl": {
+    "Idle": "Prêt",
+    "Processing": "Occupé",
+    "Testing": "Test",
+    "Stopped": "Arrêté",
+    "Down": "Hors service"
+  },
+  "adf": {
+    "ScannerAdfLoaded": "Papier chargé",
+    "ScannerAdfEmpty": "Vide",
+    "ScannerAdfJam": "Bourrage",
+    "ScannerAdfDoorOpen": "Capot ouvert"
+  },
+  "job": {
+    "pending": "En attente",
+    "pending-held": "Suspendu",
+    "processing": "En cours",
+    "processing-stopped": "Interrompu",
+    "canceled": "Annulé",
+    "aborted": "Échoué",
+    "completed": "Terminé"
+  },
+  "reason": {
+    "media-empty": "Plus de papier",
+    "media-low": "Peu de papier",
+    "media-jam": "Bourrage papier",
+    "media-needed": "Papier requis",
+    "toner-low": "Toner faible",
+    "toner-empty": "Toner épuisé",
+    "marker-supply-low": "Toner faible",
+    "marker-supply-empty": "Toner épuisé",
+    "marker-waste-almost-full": "Bac de récupération presque plein",
+    "marker-waste-full": "Bac de récupération plein",
+    "door-open": "Capot ouvert",
+    "cover-open": "Capot ouvert",
+    "input-tray-missing": "Bac à papier absent",
+    "offline": "Hors ligne",
+    "paused": "En pause",
+    "shutdown": "Éteinte",
+    "other": "Autre alerte"
+  },
+  "error": {
+    "NETWORK": "Le service ne répond pas. Vérifiez votre connexion au réseau local."
+  }
+}

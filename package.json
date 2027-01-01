@@ -1,0 +1,56 @@
+{
+  "name": "paper",
+  "version": "1.0.0",
+  "description": "Local print & scan service (IPP + eSCL): REST API and debug web page",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.ts",
+    "dev": "node --watch --env-file-if-exists=.env src/index.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "vite build --config web/vite.config.ts",
+    "typecheck": "tsc --noEmit && vue-tsc --noEmit -p web",
+    "test": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coworking-metz/paper.git"
+  },
+  "bugs": {
+    "url": "https://github.com/coworking-metz/paper/issues"
+  },
+  "homepage": "https://github.com/coworking-metz/paper#readme",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@fastify/multipart": "^10.1.10",
+    "@fastify/static": "^11.0.0",
+    "@tanstack/vue-query": "^5.109.0",
+    "fast-xml-parser": "^5.12.2",
+    "fastify": "^5.12.10",
+    "fflate": "^0.8.4",
+    "pdf-lib": "^1.17.1",
+    "pinia": "^4.1.1",
+    "pino": "^10.4.0",
+    "vue": "^3.5.49",
+    "vue-i18n": "^11.7.3",
+    "vue-router": "^5.7.7",
+    "vue-sonner": "^2.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.5"
+  },
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "fsevents": false
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  }
+}

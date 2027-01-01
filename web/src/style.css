@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@utility sticky-actions {
+  @apply sticky bottom-0 z-10 -mx-4 border-t border-white/30 bg-white/20 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm backdrop-saturate-150 sm:-mx-5 sm:px-5 dark:border-white/10 dark:bg-zinc-900/20;
+}
+@utility card {
+  @apply rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5 dark:border-zinc-800 dark:bg-zinc-900;
+}
+@utility label {
+  @apply mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-zinc-950;
+}
+@utility btn-submit {
+  @apply btn w-full py-3.5 text-base shadow-sm;
+  @supports (corner-shape: squircle) {
+    corner-shape: squircle;
+    border-radius: 9999px;
+  }
+}
+@utility btn-print {
+  @apply btn-submit bg-amber-500 text-zinc-950 hover:bg-amber-400 active:bg-amber-600;
+}
+@utility btn-scan {
+  @apply btn-submit bg-sky-600 text-white hover:bg-sky-500 focus-visible:ring-sky-500 active:bg-sky-700;
+}
+@utility btn-ghost {
+  @apply btn border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800;
+}
+@utility seg {
+  @apply flex flex-wrap gap-1 rounded-xl bg-zinc-100 p-1 dark:bg-zinc-800;
+}
+@utility seg-item {
+  @apply flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center rounded-lg px-3 py-1.5 text-center text-sm font-medium text-zinc-600 transition select-none hover:bg-white/70 hover:text-zinc-900 active:scale-[0.97] active:bg-white dark:text-zinc-400 dark:hover:bg-zinc-700/40 dark:hover:text-white dark:active:bg-zinc-700/70;
+}
+@utility seg-active {
+  @apply bg-white text-zinc-950 shadow-sm hover:bg-white dark:bg-zinc-700 dark:text-white dark:hover:bg-zinc-700;
+}
+@utility badge {
+  @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium;
+}
