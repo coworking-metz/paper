@@ -13,7 +13,7 @@ cp .env.example .env        # set PRINTER_URL / SCANNER_URL
 docker compose up -d        # pulls ghcr.io/coworking-metz/paper:latest
 ```
 
-Open `http://<machine-ip>:3000`. To switch printers, change the two URLs in `.env` and restart. To build from this checkout instead: `docker compose up -d --build`.
+Open `http://<machine-ip>` (port 80; `PORT` in `.env` to change it). To switch printers, change the two URLs in `.env` and restart. To build from this checkout instead: `docker compose up -d --build`.
 
 Every push to `main` publishes a new image (`linux/amd64`); see [Updates](DOCS.md#updates) to deploy it automatically.
 
