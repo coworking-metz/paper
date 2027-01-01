@@ -57,6 +57,7 @@
     <ScanResults :results="results" @remove="remove" @clear="clear" />
 
     <ScannerPanel />
+    <SharedScannerPanel />
   </section>
 </template>
 
@@ -70,6 +71,7 @@ import { notify } from '@/notify';
 import FieldsSkeleton from '@/components/FieldsSkeleton.vue';
 import Icon from '@/components/Icon.vue';
 import ScannerPanel from '@/components/diagnostics/ScannerPanel.vue';
+import SharedScannerPanel from '@/components/diagnostics/SharedScannerPanel.vue';
 import ScanResults, { type ScanResult } from '@/components/ScanResults.vue';
 import PrivacyNote from '@/components/PrivacyNote.vue';
 import Segmented, { type OtherInput } from '@/components/Segmented.vue';

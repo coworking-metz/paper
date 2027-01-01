@@ -23,6 +23,7 @@
   "dependencies": {
     "@fastify/multipart": "^10.1.10",
     "@fastify/static": "^11.0.0",
+    "@homebridge/ciao": "^1.4.2",
     "@tanstack/vue-query": "^5.109.0",
     "fast-xml-parser": "^5.12.2",
     "fastify": "^5.12.10",

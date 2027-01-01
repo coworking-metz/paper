@@ -101,8 +101,8 @@ const JOB_STATES: Record<number, string> = {
   3: 'pending', 4: 'pending-held', 5: 'processing', 6: 'processing-stopped', 7: 'canceled', 8: 'aborted', 9: 'completed',
 };
 
-const str = (v: IppValue[] | undefined) => (v?.[0] == null ? undefined : String(v[0]));
-const strs = (v: IppValue[] | undefined) => (v ?? []).filter((x) => x != null).map(String);
+export const str = (v: IppValue[] | undefined) => (v?.[0] == null ? undefined : String(v[0]));
+export const strs = (v: IppValue[] | undefined) => (v ?? []).filter((x) => x != null).map(String);
 const num = (v: IppValue[] | undefined) => (typeof v?.[0] === 'number' ? v[0] : undefined);
 const enumKeys = <K extends string>(map: Record<K, number>, v: IppValue[] | undefined): K[] =>
   (Object.keys(map) as K[]).filter((k) => (v ?? []).includes(map[k]));
@@ -203,7 +203,7 @@ export class PrinterService {
     }
   }
 
-  async print(doc: Buffer, opts: PrintOptions): Promise<PrintResult> {
+  async print(doc: Buffer, opts: PrintOptions, client = 'unknown'): Promise<PrintResult> {
     this.assertEnabled();
     const type = detectType(doc);
     if (!type) throw new ServiceError('UNSUPPORTED_FILE_TYPE');
@@ -253,7 +253,7 @@ export class PrinterService {
       }
     } catch (e) {
       if (e instanceof ServiceError) throw e;
-      this.o.events.add('error', 'print.conversionFailed', { from: type, detail: (e as Error).message });
+      this.o.events.add('error', 'print.conversionFailed', { from: type, detail: (e as Error).message, client });
       throw new ServiceError('CONVERSION_FAILED', {}, { cause: e });
     }
 
@@ -290,7 +290,7 @@ export class PrinterService {
     }
     if (!isSuccess(res.code)) {
       const status = statusName(res.code);
-      this.o.events.add('error', 'print.rejected', { status });
+      this.o.events.add('error', 'print.rejected', { status, client });
       if (res.code === 0x040a) throw new ServiceError('FORMAT_NOT_SUPPORTED_BY_PRINTER', { format });
       if (res.code === 0x0506) throw new ServiceError('PRINTER_NOT_ACCEPTING');
       throw new ServiceError('PRINTER_REJECTED', { status });
@@ -298,7 +298,7 @@ export class PrinterService {
     const jobId = num(groupOf(res, GROUP.job)['job-id']) ?? 0;
     const result = { jobId, format, converted: format !== type };
     this.o.events.add('info', 'print.submitted', {
-      jobId, from: type, format, bytes: doc.length, copies: opts.copies, color: opts.color, sides: opts.sides,
+      jobId, from: type, format, bytes: doc.length, copies: opts.copies, color: opts.color, sides: opts.sides, client,
     });
     return result;
   }

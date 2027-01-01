@@ -53,6 +53,39 @@ Diagnosed from a Mac on `192.168.20.0/24`. Two likely causes, plus a related not
 
 This service needs no Bonjour: it reaches the device directly by IP.
 
+## Shared printer (IPP)
+
+With `SHARED_PRINTER=true`, paper also shows up on the network as a printer of its own (`SHARED_PRINTER_NAME`, default `paper`). Computers and phones add *paper* once, and keep printing through it when the physical printer changes: only `PRINTER_URL` changes.
+
+**How it works:**
+- **Announcement:** DNS-SD over mDNS (`_ipp._tcp`, with subtypes `_universal` for AirPrint and `_print` for IPP Everywhere), on the service's HTTP port, with a TXT record built from the device's own attributes (`pdl`, `URF`, `Color`, `Duplex`, `kind`, `rp` = the device's path). If the device is unreachable at startup, the announcement is retried every 30 s.
+- **Relay:** IPP requests received on the device's path (e.g. `POST /ipp/print`) are forwarded to the device, and its answers sent back. The document is not converted: the client picks a format from the device's own `document-format-supported`. Attributes are kept byte for byte (`decodeRaw` / `encodeRaw`), collections and unknown attributes included. Only these change:
+  - `ipp://` / `ipps://` URIs (`printer-uri`, `job-uri`…) point to the device on the way in, to paper on the way out.
+  - `job-name`, `document-name`, `requesting-user-name` and `job-originating-user-name` become `paper`, both ways: no file name reaches the device, the logs or other users' job lists.
+  - In printer attributes: `printer-uri-supported` is paper's own URL with no TLS (`uri-security-supported` = `none`), and `printer-uuid`, `printer-name`, `printer-info`, `printer-dns-sd-name` are paper's.
+  - The answer uses the IPP version of the request, whatever the device answers.
+- **Stable identity:** the UUID is derived from `SHARED_PRINTER_NAME` only, so clients see the same printer after a device change. A client that cached the old capabilities (e.g. duplex) may need the printer removed and added again.
+- **Dry run** (`SHARED_PRINTER_DRY_RUN=true`): nothing is sent to the printer but `Get-Printer-Attributes`, so clients still see the real capabilities. paper answers the job operations itself (`Print-Job`, `Create-Job` + `Send-Document`, `Get-Job-Attributes`, `Get-Jobs`, `Validate-Job`, `Cancel-Job`…: every job is at once `completed`), and any other operation with `server-error-operation-not-supported`. The last 20 documents, 256 MB at most (the newest one always), are kept in memory, with their copies, sides, color and size, and listed in the *Shared printer* panel of the print page (`GET /api/shared/documents`, `GET /api/shared/documents/:id`). Anyone who can open the web page can read them: use it to test, not in production. A restart forgets them.
+  - A document is served for display only when its bytes are a PDF, JPEG or PNG (the client's `document-format` is not trusted); anything else, PWG raster or URF included, is a download.
+- **Errors:**
+  - A device that cannot be reached gives `server-error-service-unavailable`, which clients retry; a malformed request gives `client-error-bad-request`.
+  - **No double print:** `Print-Job` and `Send-Document` wait up to 10 minutes for the device (`DEVICE_TIMEOUT_S` for the other operations). If the request fails once the connection was open (timeout, reset), the device may have the job: paper answers `server-error-internal-error`, which clients do not retry, and logs `ipp.uncertain`. Only a connection that never opened (refused, host unreachable, connect timeout) gives `server-error-service-unavailable`.
+
+**Network requirements:**
+- mDNS is multicast: `compose.yaml` uses **`network_mode: host`** (Linux host only; Docker Desktop on macOS/Windows does not forward multicast), and the service listens on `PORT` of the host directly. In a VM, its network card must be **bridged** to the LAN (see [Host](#host)).
+- Multicast must reach the clients: see [Bonjour multicast](#why-scanning-from-macos-hangs-on-waiting-for-scanner) above. A paper host on a wire avoids the printer's Wi-Fi power saving, but not Wi-Fi client isolation or multicast filtering.
+- Turn off AirPrint / Bonjour on the physical printer (its web page), or clients see two printers and some will bypass paper.
+
+## Shared scanner (eSCL)
+
+With `SHARED_SCANNER=true`, paper also shows up as a scanner (`SHARED_SCANNER_NAME`, default `paper`): Image Capture, Preview, Windows Scan or Mopria apps scan through it.
+
+- **Announcement:** `_uscan._tcp` on the service's HTTP port, TXT record from the scanner's capabilities (`vers`, `rs` = the device's path, `pdl`, `cs`, `is`, `duplex`, `UUID`).
+- **Relay:** every request under the device's path (e.g. `/eSCL/*`) goes to the device as is: method, query, `Content-Type`, body. The answer comes back with its status and `Content-Type`; a `Location` pointing to the device (new scan job) is rewritten to paper. `NextDocument` gets `SCAN_TIMEOUT_S`, the rest `DEVICE_TIMEOUT_S`. An unreachable scanner gives `503`, which clients retry. Pages go through memory only.
+- **Identity:** the `UUID` of `ScannerCapabilities` is replaced by paper's, derived from the name like the printer's. **Give the printer and the scanner the same name** (the default): macOS then pairs them as one multifunction device.
+- The client drives the scan itself, so the device quirks handled by `/api/scan` (element order, draining until 404, empty feeder) are the client's business, as if it talked to the device directly. A web scan and a relayed scan at the same time: the second gets the device's `503`, and retries.
+- The network requirements of the shared printer apply (host network, multicast); turn off the device's own `_uscan` announcement too.
+
 ## Deployment
 
 See the [README](README.md) for the quick start.
@@ -60,8 +93,41 @@ See the [README](README.md) for the quick start.
 - **Tested images only:** the build runs the typecheck and **all the tests**, so an image that builds is a tested image.
 - **Hardened container:** the container runs as a non-root user on a read-only filesystem, with a `HEALTHCHECK` on `/healthz`.
 - **Logs:** `docker compose logs -f`. One JSON line per event, never any content nor file name.
+- **Client address:** print, scan and unblock events carry the IP address of the client (`client`), from the web page as from the shared printer and scanner, and show it in the service log of the page. It is the TCP peer address (`X-Forwarded-For` is not trusted): behind a reverse proxy, or with Docker's userland proxy in bridge mode, it may be the proxy's address. IPv4-mapped IPv6 addresses (`::ffff:a.b.c.d`) are shown as IPv4.
 - **Reserve the printer's IP in the router's DHCP.** Otherwise, update `.env` and run `docker compose up -d` after every IP change. `.local` (mDNS) names do not resolve reliably inside a Linux container.
-- **Port:** to publish another port, edit `ports:` in `compose.yaml`.
+- **Port:** the container uses the host's network: set `PORT` in `.env` to listen on another port.
+
+### Host
+
+The service runs on any Linux machine with Docker and the Compose plugin (`docker compose`), amd64. Typically an Ubuntu Server VM on a NAS hypervisor (QNAP Virtualization Station, Synology VMM, Proxmox…):
+
+- **Bridged network:** the VM's virtual switch must be in bridge mode, not NAT, so the VM gets its own LAN address (reserve it in the router's DHCP) and mDNS multicast reaches the clients. Behind NAT, nothing can be announced and clients cannot reach the VM.
+- **Autostart:** start the VM with the NAS; `restart: unless-stopped` starts the container with Docker.
+- **mDNS responder:** paper answers mDNS itself. If `avahi-daemon` runs in the VM (Ubuntu Desktop installs it, Server does not), keep the VM's host name different from the shared printer and scanner names, or stop it (`sudo systemctl disable --now avahi-daemon`).
+- **Firewall:** if `ufw` is on, allow `PORT`/tcp (3000 by default) and `5353`/udp (mDNS).
+- **Resources:** 1 vCPU and 1 GB of RAM are plenty; a print is held in memory up to `MAX_UPLOAD_MB`, and the dry run keeps up to 256 MB.
+
+### Updates
+
+`.github/workflows/docker.yml` builds the image for `linux/amd64` and pushes it to `ghcr.io/coworking-metz/paper` (a public package: the host pulls it without logging in):
+
+| Event | Tags |
+| ----- | ---- |
+| Push to `main` | `latest`, `sha-<commit>` |
+| Tag `v1.2.3` | `1.2.3`, `1.2`, `sha-<commit>` |
+| Pull request | built and tested, not pushed |
+
+The image build runs the typecheck and the tests. To support an ARM host later, add `linux/arm64` to `platforms` and a `docker/setup-qemu-action` step.
+
+**Automatic update on the host:** a cron job pulls the image and recreates the container only when it changed:
+
+```sh
+*/10 * * * * cd /path/to/paper && docker compose pull -q && docker compose up -d && docker image prune -f > /dev/null
+```
+
+- The host needs only `compose.yaml` and `.env`, no checkout, and opens no port to GitHub.
+- A failed build publishes nothing, so a broken commit never reaches the host; the `HEALTHCHECK` then shows whether the new container is healthy (`docker compose ps`).
+- **Roll back or pin:** `PAPER_TAG=sha-1a2b3c4` (or `1.2.3`) in `.env`, then `docker compose up -d`. Remove it to follow `latest` again.
 
 ### Configuration
 
@@ -71,6 +137,11 @@ Everything is set through environment variables. See [`.env.example`](.env.examp
 | ------------------ | ------------------------------------ | ------- |
 | `PRINTER_URL`      | `ipp://192.168.20.133:631/ipp/print` | IPP endpoint (`ipp://` or `http://`). Empty = printing disabled. |
 | `SCANNER_URL`      | `http://192.168.20.133/eSCL`         | eSCL endpoint. Empty = scanning disabled. |
+| `SHARED_PRINTER`   | `false`                              | Announce paper on the network as a [shared printer](#shared-printer-ipp). Needs `PRINTER_URL`. |
+| `SHARED_PRINTER_NAME` | `paper`                           | Name of the shared printer on the network, 63 bytes at most (DNS-SD label). |
+| `SHARED_PRINTER_DRY_RUN` | `false`                        | Keep the documents received in memory instead of printing them. |
+| `SHARED_SCANNER`   | `false`                              | Announce paper on the network as a [shared scanner](#shared-scanner-escl). Needs `SCANNER_URL`. |
+| `SHARED_SCANNER_NAME` | `paper`                           | Name of the shared scanner on the network, 63 bytes at most. |
 | `MAX_UPLOAD_MB`    | `50`                                 | Maximum size of a file to print. |
 | `DEVICE_TIMEOUT_S` | `10`                                 | Timeout of a request to a device. |
 | `SCAN_TIMEOUT_S`   | `300`                                | Maximum duration of a scan. |
@@ -93,6 +164,8 @@ Every error has the same shape: `{ "error": { "code": "ADF_EMPTY", "message": "�
 | `POST` | `/api/scan`          | JSON settings (table below). Returns the file (`Content-Disposition: attachment`, `X-Scan-Pages` header). One scan at a time (409 `SCAN_IN_PROGRESS`). |
 | `POST` | `/api/scanner/reset` | Ends abandoned scan jobs that keep the scanner busy. |
 | `GET`  | `/api/jobs`          | Recent print jobs (no names nor owners) and scan jobs. |
+| `GET`  | `/api/shared/documents`, `/api/shared/documents/:id` | Shared printer in dry run only: documents received, then one document. |
+| any    | `/eSCL/*` (the device's path) | Shared scanner: eSCL relay. |
 | `GET`  | `/api/logs`          | Service log, translated. |
 | `GET`  | `/api/languages`     | Available languages. |
 | `GET`  | `/healthz`           | Liveness probe. |
@@ -167,7 +240,9 @@ TypeScript runs directly on Node 24+ (type stripping), so the server has no buil
 
 ```
 src/core/      business logic, no HTTP: reusable by the future cloud API
-  ipp.ts       IPP codec (RFC 8010) + client
+  ipp.ts       IPP codec (RFC 8010): decoded form for reading, raw form for relaying + client
+  ipp-proxy.ts shared printer: IPP relay to the device, dry run, DNS-SD TXT record
+  escl-proxy.ts shared scanner: eSCL relay to the device, DNS-SD TXT record
   escl.ts      eSCL client + XML
   printer.ts   capabilities, validation, format selection, printing, jobs
   scanner.ts   scanning (one at a time), draining until 404, PDF/ZIP assembly, unblocking
@@ -175,6 +250,7 @@ src/core/      business logic, no HTTP: reusable by the future cloud API
   events.ts    in-memory event log (ring buffer)
 src/http/      Fastify: routes, HTTP statuses, API message i18n
 src/locales/   API translations: errors and log (new language = new file, imported in src/http/i18n.ts)
+src/dns-sd.ts  mDNS announcements of the shared printer and scanner (@homebridge/ciao)
 src/log.ts     pino logger: one JSON line per event, in English, no document content
 web/           Vue 3 + Vite + Tailwind single page (types shared with src/core)
   src/router/          names.ts (ROUTE_NAMES), routes.ts, index.ts (vue-router)

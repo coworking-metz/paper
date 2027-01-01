@@ -353,5 +353,29 @@
   },
   "error": {
     "NETWORK": "Le service ne répond pas. Vérifiez votre connexion au réseau local."
+  },
+  "shared": {
+    "title": "Imprimante partagée",
+    "name": "Nom sur le réseau",
+    "relaying": "Relais",
+    "dryRun": "Simulation",
+    "dryRunHint": "Rien n'est envoyé à l'imprimante : les documents reçus sont gardés ici, en mémoire, jusqu'au redémarrage du service ({max} derniers, {size} au plus).",
+    "documents": {
+      "title": "Documents reçus",
+      "empty": "Aucun document reçu depuis le démarrage.",
+      "id": "N°",
+      "received": "Reçu",
+      "format": "Format",
+      "size": "Taille",
+      "settings": "Réglages",
+      "open": "Ouvrir",
+      "copies": "{n} copie | {n} copies"
+    },
+    "errors": {
+      "documents": "Impossible de lire les documents reçus"
+    }
+  },
+  "sharedScanner": {
+    "title": "Scanner partagé"
   }
 }

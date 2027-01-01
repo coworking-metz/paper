@@ -24,6 +24,7 @@ export interface Range {
 
 export interface EsclCapabilities {
   model?: string;
+  version?: string;
   platen?: SourceCaps;
   adf?: SourceCaps & { capacity?: number; duplex: boolean };
   adjustments: Partial<Record<Adjustment, Range>>;
@@ -96,6 +97,7 @@ export function parseCapabilities(xml: string): EsclCapabilities {
   const adf = sourceCaps(c.Adf?.AdfSimplexInputCaps);
   return {
     model: c.MakeAndModel ? String(c.MakeAndModel) : undefined,
+    version: c.Version ? String(c.Version) : undefined,
     platen: sourceCaps(c.Platen?.PlatenInputCaps),
     adf: adf && {
       ...adf,

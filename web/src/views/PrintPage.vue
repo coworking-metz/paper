@@ -106,6 +106,7 @@
     </form>
 
     <PrinterPanel />
+    <SharedPrinterPanel />
 
     <Teleport to="body">
       <Transition enter-from-class="opacity-0" leave-to-class="opacity-0" enter-active-class="transition" leave-active-class="transition">
@@ -136,6 +137,7 @@ import { useFileDrop } from '@/composables/useFileDrop';
 import Icon from '@/components/Icon.vue';
 import PrinterPanel from '@/components/diagnostics/PrinterPanel.vue';
 import PrivacyNote from '@/components/PrivacyNote.vue';
+import SharedPrinterPanel from '@/components/diagnostics/SharedPrinterPanel.vue';
 import Segmented from '@/components/Segmented.vue';
 import SelectField from '@/components/SelectField.vue';
 import Spinner from '@/components/Spinner.vue';

@@ -4,14 +4,18 @@ Local print & scan service for a shared office: a REST API and a small debug pag
 
 Works with any AirPrint / Mopria network printer: IPP for printing, eSCL for scanning. Current device: Brother DCP-L3560CDW.
 
+With `SHARED_PRINTER=true`, paper also announces itself on the network as a printer (AirPrint / IPP Everywhere) and relays to the real one: add *paper* once, keep it when the printer changes. `SHARED_PRINTER_DRY_RUN=true` keeps the documents on the web page instead of printing them. `SHARED_SCANNER=true` does the same for the scanner (eSCL), see [Shared scanner](DOCS.md#shared-scanner-escl). See [Shared printer](DOCS.md#shared-printer-ipp).
+
 ## Run
 
 ```sh
 cp .env.example .env        # set PRINTER_URL / SCANNER_URL
-docker compose up -d --build
+docker compose up -d        # pulls ghcr.io/coworking-metz/paper:latest
 ```
 
-Open `http://<machine-ip>:3000`. To switch printers, change the two URLs in `.env` and restart.
+Open `http://<machine-ip>:3000`. To switch printers, change the two URLs in `.env` and restart. To build from this checkout instead: `docker compose up -d --build`.
+
+Every push to `main` publishes a new image (`linux/amd64`); see [Updates](DOCS.md#updates) to deploy it automatically.
 
 ## API
 
@@ -21,6 +25,8 @@ Open `http://<machine-ip>:3000`. To switch printers, change the two URLs in `.en
 | `POST` | `/api/print`         | Multipart: print settings (`copies`, `color`, `sides`, `media`, `orientation`, `pages`…), then `file` (PDF, JPEG, PNG) |
 | `POST` | `/api/scan`          | JSON: `source`, `format`, `color`, `resolution`, `size`, `intent`, `adjustments`… → the file |
 | `POST` | `/api/scanner/reset` | Unblock a scanner left busy by another client |
+| `POST` | `/ipp/print`         | IPP, for the shared printer (the device's own path) |
+| any    | `/eSCL/*`            | eSCL, for the shared scanner (the device's own path) |
 | `GET`  | `/api/jobs`, `/api/logs` | Diagnostics |
 
 Errors are `{ error: { code, message } }`. The message is translated (`?lang=` or `Accept-Language`, French / English).

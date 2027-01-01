@@ -7,6 +7,9 @@ import type { Logger } from 'pino';
 import type { Config } from '../config.ts';
 import { ServiceError, type ErrorCode } from '../core/errors.ts';
 import type { EventLog } from '../core/events.ts';
+import { detectType } from '../core/convert.ts';
+import type { EsclProxy } from '../core/escl-proxy.ts';
+import type { IppProxy } from '../core/ipp-proxy.ts';
 import type { ColorMode, Orientation, PrinterService, Quality, Sides } from '../core/printer.ts';
 import { BINARY_RENDERINGS, SCAN_ADJUSTMENTS, SCAN_COLORS, SCAN_FORMATS, SCAN_INTENTS, SCAN_SOURCES, type ScannerService, type ScanOptions } from '../core/scanner.ts';
 import { LANGUAGES, pickLang, t } from './i18n.ts';
@@ -15,6 +18,8 @@ export interface Services {
   printer: PrinterService;
   scanner: ScannerService;
   events: EventLog;
+  ipp?: IppProxy;
+  escl?: EsclProxy;
 }
 
 type HttpErrorCode = ErrorCode | 'FILE_MISSING' | 'FILE_TOO_LARGE' | 'INVALID_REQUEST' | 'NOT_FOUND' | 'INTERNAL';
@@ -43,6 +48,7 @@ const STATUS: Record<HttpErrorCode, number> = {
   INTERNAL: 500,
 };
 
+const clientAddress = (req: FastifyRequest) => req.ip.replace(/^::ffff:/, '');
 const root = (p: string) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
 
 export function buildApp(cfg: Config, s: Services, logger?: Logger) {
@@ -86,7 +92,14 @@ export function buildApp(cfg: Config, s: Services, logger?: Logger) {
   app.get('/api/status', async (_req, reply) => {
     const [printer, scanner] = await Promise.all([s.printer.status(), s.scanner.status()]);
     reply.header('Cache-Control', 'no-store');
-    return { printer, scanner, limits: { maxUploadBytes: cfg.maxUploadBytes }, languages: LANGUAGES };
+    return {
+      printer,
+      scanner,
+      sharedPrinter: s.ipp?.status() ?? { enabled: false },
+      sharedScanner: s.escl?.status() ?? { enabled: false },
+      limits: { maxUploadBytes: cfg.maxUploadBytes },
+      languages: LANGUAGES,
+    };
   });
 
   app.post('/api/print', async (req, reply) => {
@@ -111,7 +124,7 @@ export function buildApp(cfg: Config, s: Services, logger?: Logger) {
       quality: (fields.quality || undefined) as Quality | undefined,
       collate: fields.collate ? fields.collate === 'true' : undefined,
       pages: fields.pages || undefined,
-    });
+    }, clientAddress(req));
     return { ...result, message: t(lang(req), 'print.success', { ...result }) };
   });
 
@@ -142,7 +155,7 @@ export function buildApp(cfg: Config, s: Services, logger?: Logger) {
       },
     },
     async (req, reply) => {
-      const r = await s.scanner.scan(req.body ?? { source: 'platen', format: 'pdf', color: 'color', resolution: 300 });
+      const r = await s.scanner.scan(req.body ?? { source: 'platen', format: 'pdf', color: 'color', resolution: 300 }, clientAddress(req));
       const stamp = new Date().toLocaleString('sv-SE').replace(/[-:]/g, '').replace(' ', '-');
       return reply
         .header('Content-Type', r.contentType)
@@ -153,7 +166,49 @@ export function buildApp(cfg: Config, s: Services, logger?: Logger) {
     },
   );
 
-  app.post('/api/scanner/reset', async () => ({ cleared: await s.scanner.reset() }));
+  const ipp = s.ipp;
+  if (ipp) {
+    const bodyLimit = cfg.maxUploadBytes + 1024 * 1024;
+    app.addContentTypeParser('application/ipp', { parseAs: 'buffer', bodyLimit }, (_req, body, done) => done(null, body));
+    app.post(ipp.path, { bodyLimit }, async (req, reply) =>
+      reply.header('Content-Type', 'application/ipp').send(await ipp.handle(req.body as Buffer, `ipp://${req.host}${ipp.path}`, clientAddress(req))),
+    );
+    if (ipp.status().dryRun) {
+      app.get('/api/shared/documents', async (_req, reply) => {
+        reply.header('Cache-Control', 'no-store');
+        return ipp.received();
+      });
+      app.get<{ Params: { id: string } }>('/api/shared/documents/:id', async (req, reply) => {
+        const data = ipp.receivedData(Number(req.params.id));
+        if (!data) return fail(req, reply, 'NOT_FOUND');
+        const type = detectType(data);
+        const extension = type ? type.split('/')[1] : 'bin';
+        return reply
+          .header('Content-Type', type ?? 'application/octet-stream')
+          .header('Content-Disposition', `${type ? 'inline' : 'attachment'}; filename="paper-${req.params.id}.${extension}"`)
+          .header('Cache-Control', 'no-store')
+          .send(data);
+      });
+    }
+  }
+
+  const escl = s.escl;
+  if (escl) {
+    app.register(async (scope) => {
+      scope.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: 1024 * 1024 }, (_req, body, done) => done(null, body));
+      scope.all(`${escl.path}/*`, async (req, reply) => {
+        const res = await escl.handle(
+          { method: req.method, path: req.url.slice(escl.path.length), contentType: req.headers['content-type'], body: req.body as Buffer | undefined, client: clientAddress(req) },
+          `${req.protocol}://${req.host}`,
+        );
+        if (res.contentType) reply.header('Content-Type', res.contentType);
+        if (res.location) reply.header('Location', res.location);
+        return reply.code(res.status).header('Cache-Control', 'no-store').send(res.body);
+      });
+    });
+  }
+
+  app.post('/api/scanner/reset', async (req) => ({ cleared: await s.scanner.reset(clientAddress(req)) }));
 
   app.get('/api/jobs', async (_req, reply) => {
     reply.header('Cache-Control', 'no-store');

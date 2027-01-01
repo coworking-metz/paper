@@ -159,7 +159,7 @@ export class ScannerService {
     }
   }
 
-  async scan(opts: ScanOptions): Promise<ScanResult> {
+  async scan(opts: ScanOptions, client = 'unknown'): Promise<ScanResult> {
     if (!this.enabled) throw new ServiceError('SCANNER_DISABLED');
     if (this.scanning) throw new ServiceError('SCAN_IN_PROGRESS');
     this.scanning = true;
@@ -217,12 +217,12 @@ export class ScannerService {
       const result = await ScannerService.assemble(pages, opts.format, opts.resolution);
       this.o.events.add('info', 'scan.completed', {
         source: opts.source, format: opts.format, color: opts.color, resolution: opts.resolution, size,
-        pages: result.pages, bytes: result.data.length, ms: Date.now() - started,
+        pages: result.pages, bytes: result.data.length, ms: Date.now() - started, client,
       });
       return result;
     } catch (e) {
       const code = e instanceof ServiceError ? e.code : 'SCAN_FAILED';
-      this.o.events.add(code === 'ADF_EMPTY' || code === 'SCANNER_BUSY' ? 'warn' : 'error', 'scan.failed', { code, source: opts.source });
+      this.o.events.add(code === 'ADF_EMPTY' || code === 'SCANNER_BUSY' ? 'warn' : 'error', 'scan.failed', { code, source: opts.source, client });
       throw e instanceof ServiceError ? e : new ServiceError('SCAN_FAILED', { detail: (e as Error).message }, { cause: e });
     } finally {
       this.scanning = false;
@@ -282,7 +282,7 @@ export class ScannerService {
     return { data: Buffer.from(await out.save()), contentType: 'application/pdf', extension: 'pdf', pages: out.getPageCount() };
   }
 
-  async reset(): Promise<number> {
+  async reset(client = 'unknown'): Promise<number> {
     if (!this.enabled) throw new ServiceError('SCANNER_DISABLED');
     if (this.scanning) throw new ServiceError('SCAN_IN_PROGRESS');
     const st = await this.device(() => this.escl.status());
@@ -295,7 +295,7 @@ export class ScannerService {
       }
       await this.escl.deleteJob(path).catch(() => undefined);
     }
-    this.o.events.add('warn', 'scan.reset', { jobs: stuck.length });
+    this.o.events.add('warn', 'scan.reset', { jobs: stuck.length, client });
     return stuck.length;
   }
 }

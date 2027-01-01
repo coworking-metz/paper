@@ -353,5 +353,29 @@
   },
   "error": {
     "NETWORK": "The service does not answer. Check your connection to the local network."
+  },
+  "shared": {
+    "title": "Shared printer",
+    "name": "Name on the network",
+    "relaying": "Relaying",
+    "dryRun": "Dry run",
+    "dryRunHint": "Nothing is sent to the printer: the documents received are kept here, in memory, until the service restarts (last {max}, {size} at most).",
+    "documents": {
+      "title": "Received documents",
+      "empty": "No document received since startup.",
+      "id": "#",
+      "received": "Received",
+      "format": "Format",
+      "size": "Size",
+      "settings": "Settings",
+      "open": "Open",
+      "copies": "{n} copy | {n} copies"
+    },
+    "errors": {
+      "documents": "Could not read the received documents"
+    }
+  },
+  "sharedScanner": {
+    "title": "Shared scanner"
   }
 }

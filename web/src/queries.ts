@@ -1,8 +1,8 @@
 import { useQuery, type UseQueryOptions } from '@tanstack/vue-query';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, type Ref } from 'vue';
 import { getJson } from '@/api';
 import { i18n } from '@/i18n';
-import type { EsclJob, LogEvent, PrintJob, Status } from '@/types';
+import type { EsclJob, LogEvent, PrintJob, ReceivedDocument, Status } from '@/types';
 
 const REFRESH_INTERVAL = 10_000;
 
@@ -30,4 +30,12 @@ export const useLogs = () =>
     queryKey: ['logs', i18n.global.locale],
     queryFn: () => getJson<(LogEvent & { message: string })[]>('/api/logs'),
     refetchInterval: REFRESH_INTERVAL,
+  });
+
+export const useReceivedDocuments = (enabled: Ref<boolean>) =>
+  useAppQuery({
+    queryKey: ['shared-documents'],
+    queryFn: () => getJson<ReceivedDocument[]>('/api/shared/documents'),
+    refetchInterval: REFRESH_INTERVAL,
+    enabled,
   });

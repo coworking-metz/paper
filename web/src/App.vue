@@ -30,18 +30,12 @@
     </header>
 
     <nav class="mt-4 py-2">
-      <div class="seg" role="tablist">
-        <button
-          v-for="(tab, i) in TABS"
-          :id="`tab-${tab.name}`"
+      <div class="seg">
+        <RouterLink
+          v-for="tab in TABS"
           :key="tab.name"
-          type="button"
-          role="tab"
-          :aria-selected="settings.tab === tab.name"
-          :tabindex="settings.tab === tab.name ? 0 : -1"
-          class="seg-item gap-0.5 aria-selected:seg-active sm:flex-row sm:gap-2"
-          @click="go(tab.name)"
-          @keydown="onTabKey($event, i)"
+          :to="{ name: tab.name, query: route.query }"
+          class="seg-item gap-0.5 aria-[current=page]:seg-active sm:flex-row sm:gap-2"
         >
           <span class="relative">
             <Icon :name="tab.icon" class="size-5" />
@@ -53,11 +47,11 @@
             />
           </span>
           <span>{{ t(tab.label) }}<span v-if="alerts[tab.device]" class="sr-only"> ({{ alerts[tab.device]!.text }})</span></span>
-        </button>
+        </RouterLink>
       </div>
     </nav>
 
-    <main class="mt-2 flex-1" role="tabpanel" :aria-labelledby="`tab-${settings.tab}`">
+    <main class="mt-2 flex-1">
       <RouterView v-slot="{ Component }">
         <KeepAlive :include="['PrintPage', 'ScanPage']">
           <component :is="Component" />
@@ -70,12 +64,12 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { Toaster } from 'vue-sonner';
 import Icon from '@/components/Icon.vue';
 import { LANGUAGES, languageName } from '@/i18n';
 import { useStatus } from '@/queries';
-import { ROUTE_NAMES, type RouteName } from '@/router/names';
+import { ROUTE_NAMES } from '@/router/names';
 import { THEMES, useSettings } from '@/stores/settings';
 
 const TABS = [
@@ -84,7 +78,7 @@ const TABS = [
 ] as const;
 
 const { t, locale } = useI18n();
-const router = useRouter();
+const route = useRoute();
 const settings = useSettings();
 const { data: status, error } = useStatus();
 
@@ -110,13 +104,6 @@ const mobile = matchMedia('(max-width: 639px)');
 const isMobile = ref(mobile.matches);
 mobile.addEventListener('change', () => (isMobile.value = mobile.matches));
 
-const go = (name: RouteName) => router.push({ name, query: router.currentRoute.value.query });
-function onTabKey(e: KeyboardEvent, index: number) {
-  const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-  if (!d) return;
-  const next = TABS[(index + d + TABS.length) % TABS.length].name;
-  go(next).then(() => document.getElementById(`tab-${next}`)?.focus());
-}
 
 type Device = { enabled: boolean; reachable: boolean; state?: string; scanning?: boolean };
 function alert(device: Device | undefined) {

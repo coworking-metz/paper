@@ -25,7 +25,7 @@ import { formatTime } from '@/format';
 import { useLogs } from '@/queries';
 import { LEVELS } from './tones';
 
-const props = defineProps<{ prefix: 'print' | 'scan' }>();
+const props = defineProps<{ prefix: 'print' | 'scan' | 'ipp' | 'escl' }>();
 const { t } = useI18n();
 const { data: logs, errorText, isFetching, isInitialLoading, refetch } = useLogs();
 const entries = computed(() => (logs.value ?? []).filter((l) => l.event.startsWith(`${props.prefix}.`)).slice(0, 20));

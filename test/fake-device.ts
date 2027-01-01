@@ -17,6 +17,7 @@ export async function makePdf(pages = 1): Promise<Buffer> {
 export interface PrintedJob {
   id: number;
   format: string;
+  operation: Record<string, unknown[]>;
   attrs: Record<string, unknown[]>;
   data: Buffer;
 }
@@ -29,6 +30,7 @@ export interface FakeDeviceOptions {
   adfLoaded?: boolean;
   notReadyCount?: number;
   hangNextDocument?: boolean;
+  hangPrintJob?: boolean;
   rejectSettings?: boolean;
   alwaysJpeg?: boolean;
 }
@@ -69,7 +71,7 @@ export async function startFakeDevice(options: FakeDeviceOptions = {}): Promise<
   const capabilities = fixture('brother-escl-capabilities.xml').toString();
   const active = () => scanJobs.find((j) => j.state === 'Processing');
 
-  function ipp(body: Buffer): Buffer {
+  function ipp(body: Buffer, host: string): Buffer {
     const req = decode(body);
     const op = groupOf(req, GROUP.operation);
     const reply = (status: number, groups: { tag: number; attrs: IppAttribute[] }[] = []) =>
@@ -83,6 +85,14 @@ export async function startFakeDevice(options: FakeDeviceOptions = {}): Promise<
       return reply(0, [{
         tag: GROUP.printer,
         attrs: [
+          attr('printer-uri-supported', TAG.uri, `ipp://${host}/ipp/print`, 'ipps://fake-printer.local:443/ipp/print'),
+          attr('uri-security-supported', TAG.keyword, 'none', 'tls'),
+          attr('uri-authentication-supported', TAG.keyword, 'none', 'none'),
+          attr('printer-uuid', TAG.uri, 'urn:uuid:00000000-0000-4000-8000-000000000001'),
+          attr('printer-name', TAG.name, 'FAKE-3000'),
+          attr('printer-more-info', TAG.uri, `http://${host}/`),
+          attr('urf-supported', TAG.keyword, 'V1.4', 'W8', 'SRGB24', 'RS300'),
+          attr('printer-kind', TAG.keyword, 'document', 'envelope'),
           attr('printer-make-and-model', TAG.text, 'Fake Printer 3000'),
           attr('printer-state', TAG.enum, o.printerState ?? 3),
           attr('printer-state-reasons', TAG.keyword, 'none'),
@@ -119,8 +129,8 @@ export async function startFakeDevice(options: FakeDeviceOptions = {}): Promise<
       if (!o.formats!.includes(format)) return reply(0x040a);
       if (o.acceptingJobs === false) return reply(0x0506);
       const id = nextJobId++;
-      printed.push({ id, format, attrs: groupOf(req, GROUP.job), data: req.data });
-      return reply(0, [{ tag: GROUP.job, attrs: [attr('job-id', TAG.integer, id), attr('job-state', TAG.enum, 3)] }]);
+      printed.push({ id, format, operation: op, attrs: groupOf(req, GROUP.job), data: req.data });
+      return reply(0, [{ tag: GROUP.job, attrs: [attr('job-id', TAG.integer, id), attr('job-uri', TAG.uri, `ipp://${host}/ipp/print/job-${id}`), attr('job-state', TAG.enum, 3)] }]);
     }
     if (req.code === OP.getJobs) {
       if (op['which-jobs']?.[0] !== 'completed') return reply(0);
@@ -171,7 +181,8 @@ export async function startFakeDevice(options: FakeDeviceOptions = {}): Promise<
       res.end(data);
     };
 
-    if (url === '/ipp/print' && req.method === 'POST') return send(200, ipp(body), 'application/ipp');
+    if (url === '/ipp/print' && req.method === 'POST' && o.hangPrintJob && decode(body).code === OP.printJob) return;
+    if (url === '/ipp/print' && req.method === 'POST') return send(200, ipp(body, req.headers.host ?? ''), 'application/ipp');
     if (url === '/eSCL/ScannerCapabilities') return send(200, capabilities);
     if (url === '/eSCL/ScannerStatus') return send(200, scannerStatus());
     if (url === '/eSCL/ScanJobs' && req.method === 'POST') {

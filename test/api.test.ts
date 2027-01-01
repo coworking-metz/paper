@@ -18,6 +18,7 @@ async function setup(overrides: Partial<Config> = {}, deviceOptions = {}) {
   device = await startFakeDevice(deviceOptions);
   const cfg: Config = {
     host: '127.0.0.1', port: 0, printerUrl: device.ippUrl, scannerUrl: device.esclUrl,
+    sharedPrinter: false, sharedPrinterName: 'paper', sharedPrinterDryRun: false, sharedScanner: false, sharedScannerName: 'paper',
     maxUploadBytes: 1024 * 1024, deviceTimeoutMs: 2000, scanTimeoutMs: 5000, defaultLang: 'fr', logLevel: 'silent', logBufferSize: 50,
     ...overrides,
   };
@@ -111,12 +112,27 @@ describe('HTTP API', () => {
     expect(empty.json().error.code).toBe('ADF_EMPTY');
   });
 
+  it('logs the address of the client who printed, scanned or unblocked the scanner', async () => {
+    const app = await setup();
+    const remoteAddress = '::ffff:192.168.1.42';
+    await app.inject({ method: 'POST', url: '/api/print', remoteAddress, ...multipart({}, { name: 'a.pdf', data: await makePdf() }) });
+    await app.inject({ method: 'POST', url: '/api/scan', remoteAddress, payload: { resolution: 100 } });
+    await app.inject({ method: 'POST', url: '/api/scanner/reset', remoteAddress: 'fe80::1' });
+    const logs = (await app.inject('/api/logs')).json() as { event: string; params: { client?: string } }[];
+    expect(logs.map((l) => [l.event, l.params.client])).toEqual([
+      ['scan.reset', 'fe80::1'],
+      ['scan.completed', '192.168.1.42'],
+      ['print.submitted', '192.168.1.42'],
+    ]);
+  });
+
   it('GET /api/logs returns translated events, GET /api/jobs lists jobs', async () => {
     const app = await setup();
     await app.inject({ method: 'POST', url: '/api/scan', payload: { resolution: 100 } });
     const logs = (await app.inject({ url: '/api/logs', headers: { 'accept-language': 'en' } })).json();
-    expect(logs[0]).toMatchObject({ level: 'info', event: 'scan.completed' });
+    expect(logs[0]).toMatchObject({ level: 'info', event: 'scan.completed', params: { client: '127.0.0.1' } });
     expect(logs[0].message).toBe(t('en', 'log.scan.completed', logs[0].params));
+    expect(logs[0].message).toMatch(/\(from 127\.0\.0\.1\)$/);
     const jobs = (await app.inject('/api/jobs')).json();
     expect(jobs.scan).toEqual([{ uri: '/eSCL/ScanJobs/job-1', state: 'Completed' }]);
   });

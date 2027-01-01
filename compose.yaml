@@ -1,15 +1,17 @@
 services:
   paper:
+    # Published by .github/workflows/docker.yml. PAPER_TAG (in .env) pins a version, e.g. sha-1a2b3c4 to roll back.
+    # `docker compose pull` fetches it; `docker compose up -d --build` builds it from this checkout instead.
+    image: ghcr.io/coworking-metz/paper:${PAPER_TAG:-latest}
     build: .
-    image: paper:latest
     restart: unless-stopped
     env_file:
       - path: .env
         required: false
-    environment:
-      PORT: 3000 # inside the container; change the published port below instead
-    ports:
-      - "3000:3000"
+    # Host network: the shared printer and scanner are announced over mDNS (multicast), which a bridged
+    # Docker network does not carry. The service listens on PORT (.env, default 3000) of the host directly.
+    # Linux hosts only (Docker Desktop does not forward multicast).
+    network_mode: host
     # Nothing is ever written to disk: read-only filesystem, /tmp in RAM
     # (Ghostscript may spool a PDF there when converting for a printer without PDF support).
     read_only: true
