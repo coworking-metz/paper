@@ -14,7 +14,10 @@ export type ErrorCode =
   | 'ADF_EMPTY'
   | 'SCAN_SETTINGS_REJECTED'
   | 'SCAN_FAILED'
-  | 'SCAN_TIMEOUT';
+  | 'SCAN_TIMEOUT'
+  | 'NOTHING_PRINTED'
+  | 'JOB_NOT_FOUND'
+  | 'JOB_NOT_CANCELABLE';
 
 export class ServiceError extends Error {
   readonly code: ErrorCode;

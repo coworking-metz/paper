@@ -10,6 +10,7 @@ import type { EventLog } from '../core/events.ts';
 import { detectType } from '../core/convert.ts';
 import type { EsclProxy } from '../core/escl-proxy.ts';
 import type { IppProxy } from '../core/ipp-proxy.ts';
+import type { KeptDocuments } from '../core/kept-documents.ts';
 import type { ColorMode, Orientation, PrinterService, Quality, Sides } from '../core/printer.ts';
 import { BINARY_RENDERINGS, SCAN_ADJUSTMENTS, SCAN_COLORS, SCAN_FORMATS, SCAN_INTENTS, SCAN_SOURCES, type ScannerService, type ScanOptions } from '../core/scanner.ts';
 import { LANGUAGES, pickLang, t } from './i18n.ts';
@@ -20,6 +21,7 @@ export interface Services {
   events: EventLog;
   ipp?: IppProxy;
   escl?: EsclProxy;
+  dryRun?: KeptDocuments;
 }
 
 type HttpErrorCode = ErrorCode | 'FILE_MISSING' | 'FILE_TOO_LARGE' | 'INVALID_REQUEST' | 'NOT_FOUND' | 'INTERNAL';
@@ -41,6 +43,9 @@ const STATUS: Record<HttpErrorCode, number> = {
   SCAN_SETTINGS_REJECTED: 422,
   SCAN_FAILED: 502,
   SCAN_TIMEOUT: 504,
+  NOTHING_PRINTED: 409,
+  JOB_NOT_FOUND: 404,
+  JOB_NOT_CANCELABLE: 409,
   FILE_MISSING: 400,
   FILE_TOO_LARGE: 413,
   INVALID_REQUEST: 400,
@@ -97,6 +102,7 @@ export function buildApp(cfg: Config, s: Services, logger?: Logger) {
       scanner,
       sharedPrinter: s.ipp?.status() ?? { enabled: false },
       sharedScanner: s.escl?.status() ?? { enabled: false },
+      dryRun: s.dryRun?.status() ?? { enabled: false },
       limits: { maxUploadBytes: cfg.maxUploadBytes },
       languages: LANGUAGES,
     };
@@ -127,6 +133,17 @@ export function buildApp(cfg: Config, s: Services, logger?: Logger) {
     }, clientAddress(req));
     return { ...result, message: t(lang(req), 'print.success', { ...result }) };
   });
+
+  const jobParams = {
+    schema: { params: { type: 'object', properties: { id: { type: 'integer', minimum: 1 } }, required: ['id'] } },
+  };
+  app.get<{ Params: { id: number } }>('/api/print/jobs/:id', jobParams, async (req, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return s.printer.job(req.params.id);
+  });
+  app.delete<{ Params: { id: number } }>('/api/print/jobs/:id', jobParams, async (req) =>
+    s.printer.cancel(req.params.id, clientAddress(req)),
+  );
 
   app.post<{ Body: ScanOptions }>(
     '/api/scan',
@@ -173,23 +190,25 @@ export function buildApp(cfg: Config, s: Services, logger?: Logger) {
     app.post(ipp.path, { bodyLimit }, async (req, reply) =>
       reply.header('Content-Type', 'application/ipp').send(await ipp.handle(req.body as Buffer, `ipp://${req.hostname}:${req.port ?? 80}${ipp.path}`, clientAddress(req))),
     );
-    if (ipp.status().dryRun) {
-      app.get('/api/shared/documents', async (_req, reply) => {
-        reply.header('Cache-Control', 'no-store');
-        return ipp.received();
-      });
-      app.get<{ Params: { id: string } }>('/api/shared/documents/:id', async (req, reply) => {
-        const data = ipp.receivedData(Number(req.params.id));
-        if (!data) return fail(req, reply, 'NOT_FOUND');
-        const type = detectType(data);
-        const extension = type ? type.split('/')[1] : 'bin';
-        return reply
-          .header('Content-Type', type ?? 'application/octet-stream')
-          .header('Content-Disposition', `${type ? 'inline' : 'attachment'}; filename="paper-${req.params.id}.${extension}"`)
-          .header('Cache-Control', 'no-store')
-          .send(data);
-      });
-    }
+  }
+
+  const kept = s.dryRun;
+  if (kept) {
+    app.get('/api/dry-run/documents', async (_req, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return kept.list();
+    });
+    app.get<{ Params: { id: string } }>('/api/dry-run/documents/:id', async (req, reply) => {
+      const data = kept.data(Number(req.params.id));
+      if (!data) return fail(req, reply, 'NOT_FOUND');
+      const type = detectType(data);
+      const extension = type ? type.split('/')[1] : 'bin';
+      return reply
+        .header('Content-Type', type ?? 'application/octet-stream')
+        .header('Content-Disposition', `${type ? 'inline' : 'attachment'}; filename="paper-${req.params.id}.${extension}"`)
+        .header('Cache-Control', 'no-store')
+        .send(data);
+    });
   }
 
   const escl = s.escl;

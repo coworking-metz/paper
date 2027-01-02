@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { zipSync } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
-import { detectType, mediaSizeMm } from './convert.ts';
+import { detectType, mediaSizeMm, pdfPageCount } from './convert.ts';
 import { ServiceError } from './errors.ts';
 import { ADJUSTMENTS, EsclClient, buildScanSettings, type Adjustment, type EsclCapabilities, type EsclJob, type Range, type SourceCaps } from './escl.ts';
 import type { EventLog } from './events.ts';
@@ -44,7 +44,7 @@ export interface ScanOptions {
 export interface ScanResult {
   data: Buffer;
   contentType: string;
-  extension: 'pdf' | 'jpg' | 'zip';
+  extension: 'pdf' | 'jpg' | 'png' | 'zip' | 'bin';
   pages: number;
 }
 
@@ -112,6 +112,8 @@ const clamp = (a: { width: number; height: number }, src: SourceCaps) => ({
   height: Math.min(a.height, src.maxHeight || a.height),
 });
 
+const DRY_RUN_EXTENSIONS = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', unknown: 'bin' } as const;
+
 function invalid(option: string, value: unknown): never {
   throw new ServiceError('INVALID_OPTION', { option, value: String(value) });
 }
@@ -122,6 +124,7 @@ export interface ScannerServiceOptions {
   scanTimeoutMs: number;
   events: EventLog;
   retryDelayMs?: number;
+  lastPrinted?: () => Buffer | undefined;
 }
 
 export class ScannerService {
@@ -161,6 +164,7 @@ export class ScannerService {
 
   async scan(opts: ScanOptions, client = 'unknown'): Promise<ScanResult> {
     if (!this.enabled) throw new ServiceError('SCANNER_DISABLED');
+    if (this.o.lastPrinted) return this.replayLastPrinted(this.o.lastPrinted(), client);
     if (this.scanning) throw new ServiceError('SCAN_IN_PROGRESS');
     this.scanning = true;
     const started = Date.now();
@@ -227,6 +231,19 @@ export class ScannerService {
     } finally {
       this.scanning = false;
     }
+  }
+
+  private async replayLastPrinted(data: Buffer | undefined, client: string): Promise<ScanResult> {
+    if (!data) throw new ServiceError('NOTHING_PRINTED');
+    const type = detectType(data);
+    const result: ScanResult = {
+      data,
+      contentType: type ?? 'application/octet-stream',
+      extension: DRY_RUN_EXTENSIONS[type ?? 'unknown'],
+      pages: type === 'application/pdf' ? await pdfPageCount(data).catch(() => 1) : 1,
+    };
+    this.o.events.add('info', 'scan.dryRun', { pages: result.pages, bytes: data.length, client });
+    return result;
   }
 
   private async collect(job: string, started: number): Promise<Buffer[]> {

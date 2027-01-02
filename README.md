@@ -4,7 +4,7 @@ Local print & scan service for a shared office: a REST API and a small debug pag
 
 Works with any AirPrint / Mopria network printer: IPP for printing, eSCL for scanning. Current device: Brother DCP-L3560CDW.
 
-With `SHARED_PRINTER=true`, paper also announces itself on the network as a printer (AirPrint / IPP Everywhere) and relays to the real one: add *paper* once, keep it when the printer changes. `SHARED_PRINTER_DRY_RUN=true` keeps the documents on the web page instead of printing them. `SHARED_SCANNER=true` does the same for the scanner (eSCL), see [Shared scanner](DOCS.md#shared-scanner-escl). See [Shared printer](DOCS.md#shared-printer-ipp).
+With `SHARED_PRINTER=true`, paper also announces itself on the network as a printer (AirPrint / IPP Everywhere) and relays to the real one: add *paper* once, keep it when the printer changes. `SHARED_SCANNER=true` does the same for the scanner (eSCL), see [Shared scanner](DOCS.md#shared-scanner-escl). See [Shared printer](DOCS.md#shared-printer-ipp). For tests, `PRINTER_DRY_RUN=true` prints nothing and keeps the documents on the web page, and `SCANNER_DRY_RUN=true` makes a scan return the last of them, see [Dry run](DOCS.md#dry-run).
 
 ## Run
 
@@ -23,6 +23,7 @@ Every push to `main` publishes a new image (`linux/amd64`); see [Updates](DOCS.m
 | ------ | -------------------- | - |
 | `GET`  | `/api/status`        | Printer + scanner state and capabilities |
 | `POST` | `/api/print`         | Multipart: print settings (`copies`, `color`, `sides`, `media`, `orientation`, `pages`…), then `file` (PDF, JPEG, PNG) |
+| `GET`, `DELETE` | `/api/print/jobs/:id` | A print job's state / cancel it |
 | `POST` | `/api/scan`          | JSON: `source`, `format`, `color`, `resolution`, `size`, `intent`, `adjustments`… → the file |
 | `POST` | `/api/scanner/reset` | Unblock a scanner left busy by another client |
 | `POST` | `/ipp/print`         | IPP, for the shared printer (the device's own path) |

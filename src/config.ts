@@ -5,7 +5,8 @@ export interface Config {
   scannerUrl: string;
   sharedPrinter: boolean;
   sharedPrinterName: string;
-  sharedPrinterDryRun: boolean;
+  printerDryRun: boolean;
+  scannerDryRun: boolean;
   sharedScanner: boolean;
   sharedScannerName: string;
   maxUploadBytes: number;
@@ -53,7 +54,8 @@ export function loadConfig(): Config {
     scannerUrl: url('SCANNER_URL', 'http://192.168.20.133/eSCL', ['http:']),
     sharedPrinter: bool('SHARED_PRINTER', false),
     sharedPrinterName: process.env.SHARED_PRINTER_NAME?.trim() || 'paper',
-    sharedPrinterDryRun: bool('SHARED_PRINTER_DRY_RUN', false),
+    printerDryRun: bool('PRINTER_DRY_RUN', false),
+    scannerDryRun: bool('SCANNER_DRY_RUN', false),
     sharedScanner: bool('SHARED_SCANNER', false),
     sharedScannerName: process.env.SHARED_SCANNER_NAME?.trim() || 'paper',
     maxUploadBytes: int('MAX_UPLOAD_MB', 50) * 1024 * 1024,
@@ -66,6 +68,7 @@ export function loadConfig(): Config {
   for (const [name, value] of [['SHARED_PRINTER_NAME', cfg.sharedPrinterName], ['SHARED_SCANNER_NAME', cfg.sharedScannerName]])
     if (Buffer.byteLength(value) > 63) throw new Error(`${name} must fit in 63 bytes (got "${value}")`);
   if (cfg.sharedPrinter && !cfg.printerUrl) throw new Error('SHARED_PRINTER needs PRINTER_URL');
+  if (cfg.scannerDryRun && !cfg.printerDryRun) throw new Error('SCANNER_DRY_RUN needs PRINTER_DRY_RUN');
   if (cfg.sharedScanner && !cfg.scannerUrl) throw new Error('SHARED_SCANNER needs SCANNER_URL');
   return cfg;
 }

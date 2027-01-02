@@ -3,6 +3,7 @@ import { PDFDocument } from 'pdf-lib';
 import { afterEach, describe, expect, it } from 'vitest';
 import { detectType } from '../src/core/convert.ts';
 import { EventLog } from '../src/core/events.ts';
+import { KeptDocuments } from '../src/core/kept-documents.ts';
 import { PrinterService } from '../src/core/printer.ts';
 import { JPEG, PNG, makePdf, startFakeDevice, type FakeDevice } from './fake-device.ts';
 
@@ -18,10 +19,10 @@ const hasGs = (() => {
 let device: FakeDevice | undefined;
 afterEach(() => device?.close());
 
-async function setup(options = {}) {
+async function setup(options = {}, dryRun?: KeptDocuments) {
   device = await startFakeDevice(options);
   const events = new EventLog(50);
-  return { events, printer: new PrinterService({ url: device.ippUrl, timeoutMs: 2000, events }) };
+  return { events, printer: new PrinterService({ url: device.ippUrl, timeoutMs: 2000, events, dryRun }) };
 }
 
 const opts = { copies: 2, color: 'monochrome', sides: 'two-sided-long-edge' } as const;
@@ -36,6 +37,32 @@ describe('PrinterService', () => {
     expect(job.data.equals(pdf)).toBe(true);
     expect(job.attrs).toEqual({ copies: [2], 'print-color-mode': ['monochrome'], sides: ['two-sided-long-edge'], media: ['iso_a4_210x297mm'] });
     expect(events.list()[0]).toMatchObject({ event: 'print.submitted', params: { jobId: 100, copies: 2 } });
+  });
+
+  it('keeps the document in memory instead of printing it in dry run', async () => {
+    const kept = new KeptDocuments();
+    const { printer, events } = await setup({}, kept);
+    const pdf = await makePdf(2);
+    expect(await printer.print(pdf, opts)).toEqual({ jobId: 1, format: 'application/pdf', converted: false });
+    expect(await printer.print(PNG, opts)).toMatchObject({ jobId: 2, format: 'application/pdf', converted: true });
+    expect(device!.printed).toHaveLength(0);
+    expect(kept.list()).toEqual([
+      expect.objectContaining({ id: 2, jobId: 2, format: 'application/pdf' }),
+      { id: 1, jobId: 1, time: expect.any(String), format: 'application/pdf', bytes: pdf.length, copies: 2, sides: 'two-sided-long-edge', color: 'monochrome', media: 'iso_a4_210x297mm' },
+    ]);
+    expect(kept.data(1)!.equals(pdf)).toBe(true);
+    expect(detectType(kept.last()!)).toBe('application/pdf');
+    expect(events.list()[1]).toMatchObject({ event: 'print.dryRun', params: { jobId: 1, from: 'application/pdf', format: 'application/pdf', bytes: pdf.length } });
+  });
+
+  it('keeps the document as uploaded in dry run when the printer is unreachable', async () => {
+    const kept = new KeptDocuments();
+    const events = new EventLog(50);
+    const printer = new PrinterService({ url: 'ipp://127.0.0.1:9/ipp/print', timeoutMs: 500, events, dryRun: kept });
+    expect(await printer.print(PNG, opts)).toEqual({ jobId: 1, format: 'image/png', converted: false });
+    expect(kept.last()!.equals(PNG)).toBe(true);
+    expect(kept.list()[0]).toMatchObject({ format: 'image/png', copies: 2, media: undefined });
+    await expect(new PrinterService({ url: 'ipp://127.0.0.1:9/ipp/print', timeoutMs: 500, events }).print(PNG, opts)).rejects.toMatchObject({ code: 'PRINTER_UNREACHABLE' });
   });
 
   it('converts PNG (not supported by the printer) to PDF', async () => {
@@ -178,5 +205,29 @@ describe('PrinterService', () => {
     const jobs = await printer.jobs();
     expect(jobs).toEqual([{ id: 100, state: 'completed', reasons: [], createdAt: undefined, completedAt: undefined, pages: undefined }]);
     expect(JSON.stringify(jobs)).not.toContain('secret');
+  });
+
+  it('reads one job without its name, and cancels it until it is over', async () => {
+    const { printer, events } = await setup();
+    const { jobId } = await printer.print(await makePdf(), opts);
+    const job = await printer.job(jobId);
+    expect(job).toMatchObject({ id: jobId, state: 'pending', reasons: [] });
+    expect(JSON.stringify(job)).not.toContain('secret');
+
+    expect(await printer.cancel(jobId, '10.0.0.5')).toMatchObject({ id: jobId, state: 'canceled' });
+    expect(device!.printed[0].operation['requesting-user-name']).toEqual(['paper']);
+    expect(events.list()[0]).toMatchObject({ event: 'print.canceled', params: { jobId, client: '10.0.0.5' } });
+    await expect(printer.cancel(jobId)).rejects.toMatchObject({ code: 'JOB_NOT_CANCELABLE' });
+    await expect(printer.job(999)).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' });
+    await expect(printer.cancel(999)).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' });
+  });
+
+  it('shows a dry run\'s kept documents as printed, never cancelable', async () => {
+    const kept = new KeptDocuments();
+    const { printer } = await setup({}, kept);
+    const { jobId } = await printer.print(await makePdf(), opts);
+    expect(await printer.job(jobId)).toEqual({ id: jobId, state: 'completed', reasons: [] });
+    await expect(printer.cancel(jobId)).rejects.toMatchObject({ code: 'JOB_NOT_CANCELABLE' });
+    await expect(printer.job(jobId + 1)).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' });
   });
 });

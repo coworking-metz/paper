@@ -19,7 +19,7 @@ async function setup({ shared = true } = {}) {
   device = await startFakeDevice();
   const cfg: Config = {
     host: '127.0.0.1', port: 0, printerUrl: '', scannerUrl: device.esclUrl,
-    sharedPrinter: false, sharedPrinterName: 'paper', sharedPrinterDryRun: false, sharedScanner: shared, sharedScannerName: 'paper',
+    sharedPrinter: false, sharedPrinterName: 'paper', printerDryRun: false, scannerDryRun: false, sharedScanner: shared, sharedScannerName: 'paper',
     maxUploadBytes: 1024 * 1024, deviceTimeoutMs: 2000, scanTimeoutMs: 5000, defaultLang: 'en', logLevel: 'silent', logBufferSize: 50,
   };
   const events = new EventLog(cfg.logBufferSize);

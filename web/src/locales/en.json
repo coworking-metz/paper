@@ -287,7 +287,11 @@
       "id": "#",
       "state": "State",
       "created": "Created",
-      "pages": "Pages"
+      "pages": "Pages",
+      "actions": "Actions",
+      "cancel": "Cancel",
+      "canceled": "Job #{id} canceled.",
+      "cancelFailed": "Unable to cancel the job"
     },
     "scanJobs": "Scan jobs",
     "logs": {
@@ -358,13 +362,16 @@
     "title": "Shared printer",
     "name": "Name on the network",
     "relaying": "Relaying",
-    "dryRun": "Dry run",
-    "dryRunHint": "Nothing is sent to the printer: the documents received are kept here, in memory, until the service restarts (last {max}, {size} at most).",
+    "dryRun": "Dry run"
+  },
+  "dryRun": {
+    "title": "Dry run",
+    "hint": "Nothing is sent to the printer: the documents printed, from this page or over the network, are kept here, in memory, until the service restarts (last {max}, {size} at most).",
     "documents": {
-      "title": "Received documents",
-      "empty": "No document received since startup.",
+      "title": "Kept documents",
+      "empty": "No document printed since startup.",
       "id": "#",
-      "received": "Received",
+      "received": "Printed",
       "format": "Format",
       "size": "Size",
       "settings": "Settings",
@@ -372,7 +379,7 @@
       "copies": "{n} copy | {n} copies"
     },
     "errors": {
-      "documents": "Could not read the received documents"
+      "documents": "Could not read the kept documents"
     }
   },
   "sharedScanner": {

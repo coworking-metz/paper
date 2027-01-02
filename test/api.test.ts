@@ -18,7 +18,7 @@ async function setup(overrides: Partial<Config> = {}, deviceOptions = {}) {
   device = await startFakeDevice(deviceOptions);
   const cfg: Config = {
     host: '127.0.0.1', port: 0, printerUrl: device.ippUrl, scannerUrl: device.esclUrl,
-    sharedPrinter: false, sharedPrinterName: 'paper', sharedPrinterDryRun: false, sharedScanner: false, sharedScannerName: 'paper',
+    sharedPrinter: false, sharedPrinterName: 'paper', printerDryRun: false, scannerDryRun: false, sharedScanner: false, sharedScannerName: 'paper',
     maxUploadBytes: 1024 * 1024, deviceTimeoutMs: 2000, scanTimeoutMs: 5000, defaultLang: 'fr', logLevel: 'silent', logBufferSize: 50,
     ...overrides,
   };
@@ -124,6 +124,21 @@ describe('HTTP API', () => {
       ['scan.completed', '192.168.1.42'],
       ['print.submitted', '192.168.1.42'],
     ]);
+  });
+
+  it('GET and DELETE /api/print/jobs/:id read and cancel a job', async () => {
+    const app = await setup();
+    await app.inject({ method: 'POST', url: '/api/print', ...multipart({}, { name: 'a.pdf', data: await makePdf() }) });
+    const job = await app.inject('/api/print/jobs/100');
+    expect(job.statusCode).toBe(200);
+    expect(job.headers['cache-control']).toBe('no-store');
+    expect(job.json()).toMatchObject({ id: 100, state: 'pending' });
+    expect((await app.inject({ method: 'DELETE', url: '/api/print/jobs/100' })).json()).toMatchObject({ id: 100, state: 'canceled' });
+    const again = await app.inject({ method: 'DELETE', url: '/api/print/jobs/100' });
+    expect(again.statusCode).toBe(409);
+    expect(again.json().error.code).toBe('JOB_NOT_CANCELABLE');
+    expect((await app.inject('/api/print/jobs/101')).json().error.code).toBe('JOB_NOT_FOUND');
+    expect((await app.inject('/api/print/jobs/abc')).statusCode).toBe(400);
   });
 
   it('GET /api/logs returns translated events, GET /api/jobs lists jobs', async () => {

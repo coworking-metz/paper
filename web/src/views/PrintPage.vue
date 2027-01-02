@@ -94,7 +94,7 @@
       </template>
 
       <div class="sticky-actions">
-        <button type="submit" class="btn-print flex-col gap-0" :disabled="!printer?.reachable || print.isPending.value">
+        <button type="submit" class="btn-print flex-col gap-0" :disabled="print.isPending.value">
           <span class="flex items-center gap-2">
             <template v-if="print.isPending.value"><Spinner />{{ t('print.sending') }}</template>
             <template v-else>{{ t('print.submit') }}</template>
@@ -105,6 +105,7 @@
       <PrivacyNote :text="t('print.privacy')" />
     </form>
 
+    <DryRunPanel />
     <PrinterPanel />
     <SharedPrinterPanel />
 
@@ -135,6 +136,7 @@ import type { Orientation, PrintResult, Quality } from '@/types';
 import FieldsSkeleton from '@/components/FieldsSkeleton.vue';
 import { useFileDrop } from '@/composables/useFileDrop';
 import Icon from '@/components/Icon.vue';
+import DryRunPanel from '@/components/diagnostics/DryRunPanel.vue';
 import PrinterPanel from '@/components/diagnostics/PrinterPanel.vue';
 import PrivacyNote from '@/components/PrivacyNote.vue';
 import SharedPrinterPanel from '@/components/diagnostics/SharedPrinterPanel.vue';
@@ -248,7 +250,12 @@ const print = useMutation({
     pick(undefined);
   },
   onError: (e) => notify.error(e.message),
-  onSettled: () => queryClient.invalidateQueries({ queryKey: ['status'] }),
+  onSettled: () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['status'] }),
+      queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+      queryClient.invalidateQueries({ queryKey: ['dry-run-documents'] }),
+    ]),
 });
 
 function submit() {
