@@ -287,7 +287,11 @@
       "id": "N°",
       "state": "État",
       "created": "Créé",
-      "pages": "Pages"
+      "pages": "Pages",
+      "actions": "Actions",
+      "cancel": "Annuler",
+      "canceled": "Travail n° {id} annulé.",
+      "cancelFailed": "Impossible d’annuler le travail"
     },
     "scanJobs": "Travaux de numérisation",
     "logs": {
@@ -358,13 +362,16 @@
     "title": "Imprimante partagée",
     "name": "Nom sur le réseau",
     "relaying": "Relais",
-    "dryRun": "Simulation",
-    "dryRunHint": "Rien n'est envoyé à l'imprimante : les documents reçus sont gardés ici, en mémoire, jusqu'au redémarrage du service ({max} derniers, {size} au plus).",
+    "dryRun": "Simulation"
+  },
+  "dryRun": {
+    "title": "Simulation",
+    "hint": "Rien n'est envoyé à l'imprimante : les documents imprimés, depuis cette page ou par le réseau, sont gardés ici, en mémoire, jusqu'au redémarrage du service ({max} derniers, {size} au plus).",
     "documents": {
-      "title": "Documents reçus",
-      "empty": "Aucun document reçu depuis le démarrage.",
+      "title": "Documents gardés",
+      "empty": "Aucun document imprimé depuis le démarrage.",
       "id": "N°",
-      "received": "Reçu",
+      "received": "Imprimé",
       "format": "Format",
       "size": "Taille",
       "settings": "Réglages",
@@ -372,7 +379,7 @@
       "copies": "{n} copie | {n} copies"
     },
     "errors": {
-      "documents": "Impossible de lire les documents reçus"
+      "documents": "Impossible de lire les documents gardés"
     }
   },
   "sharedScanner": {

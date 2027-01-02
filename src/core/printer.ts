@@ -2,6 +2,7 @@ import { detectType, imageToPdf, mediaSizeMm, parsePageRanges, pdfPageCount, pdf
 import { ServiceError } from './errors.ts';
 import type { EventLog } from './events.ts';
 import { GROUP, IppClient, OP, TAG, attr, collection, groupOf, isSuccess, statusName, type IppAttribute, type IppCollection, type IppValue } from './ipp.ts';
+import type { KeptDocuments } from './kept-documents.ts';
 
 export const COLOR_MODES = ['color', 'monochrome'] as const;
 export const SIDES = ['one-sided', 'two-sided-long-edge', 'two-sided-short-edge'] as const;
@@ -97,6 +98,11 @@ const REQUESTED = [
 ];
 
 const PRINTER_STATES: Record<number, PrinterStatus['state']> = { 3: 'idle', 4: 'processing', 5: 'stopped' };
+const JOB_ATTRIBUTES = attr(
+  'requested-attributes', TAG.keyword,
+  'job-id', 'job-state', 'job-state-reasons', 'date-time-at-creation', 'date-time-at-completed', 'job-impressions-completed',
+);
+
 const JOB_STATES: Record<number, string> = {
   3: 'pending', 4: 'pending-held', 5: 'processing', 6: 'processing-stopped', 7: 'canceled', 8: 'aborted', 9: 'completed',
 };
@@ -115,6 +121,7 @@ export interface PrinterServiceOptions {
   timeoutMs: number;
   events: EventLog;
   gs?: string;
+  dryRun?: KeptDocuments;
 }
 
 export class PrinterService {
@@ -208,7 +215,11 @@ export class PrinterService {
     const type = detectType(doc);
     if (!type) throw new ServiceError('UNSUPPORTED_FILE_TYPE');
 
-    const a = await this.attributes();
+    const a = await this.attributes().catch((e: unknown) => {
+      if (this.o.dryRun && e instanceof ServiceError && e.code === 'PRINTER_UNREACHABLE') return undefined;
+      throw e;
+    });
+    if (!a) return this.keepInsteadOfPrinting(this.o.dryRun!, doc, type, type, opts, opts.media, client);
     const caps = PrinterService.capabilities(a);
     if (!Number.isInteger(opts.copies) || opts.copies < 1 || opts.copies > caps.copiesMax)
       throw new ServiceError('INVALID_OPTION', { option: 'copies', value: opts.copies });
@@ -273,6 +284,8 @@ export class PrinterService {
     if (opts.collate !== undefined)
       jobAttrs.push(attr('multiple-document-handling', TAG.keyword, `separate-documents-${opts.collate ? '' : 'un'}collated-copies`));
 
+    if (this.o.dryRun) return this.keepInsteadOfPrinting(this.o.dryRun, data, type, format, opts, media, client);
+
     let res;
     try {
       res = await this.ipp.send(
@@ -303,31 +316,72 @@ export class PrinterService {
     return result;
   }
 
+  private keepInsteadOfPrinting(kept: KeptDocuments, data: Buffer, type: string, format: string, opts: PrintOptions, media: string | undefined, client: string): PrintResult {
+    const jobId = kept.newJobId();
+    kept.keep(data, { jobId, format, copies: opts.copies, sides: opts.sides, color: opts.color, media });
+    this.o.events.add('info', 'print.dryRun', { jobId, from: type, format, bytes: data.length, client });
+    return { jobId, format, converted: format !== type };
+  }
+
+  private static job(attrs: Record<string, IppValue[]>): PrintJob {
+    return {
+      id: num(attrs['job-id']) ?? 0,
+      state: JOB_STATES[num(attrs['job-state']) ?? 0] ?? 'unknown',
+      reasons: strs(attrs['job-state-reasons']).filter((r) => r !== 'none'),
+      createdAt: str(attrs['date-time-at-creation']),
+      completedAt: str(attrs['date-time-at-completed']),
+      pages: num(attrs['job-impressions-completed']),
+    };
+  }
+
+  private async send(operation: number, operationAttrs: IppAttribute[]) {
+    try {
+      return await this.ipp.send(operation, operationAttrs);
+    } catch (cause) {
+      throw new ServiceError('PRINTER_UNREACHABLE', { detail: String((cause as Error).message) }, { cause });
+    }
+  }
+
+  /** One job, whoever sent it: jobs carry no name nor owner. A dry run's kept documents count as printed. */
+  async job(id: number): Promise<PrintJob> {
+    this.assertEnabled();
+    if (this.o.dryRun) {
+      if (!this.o.dryRun.data(id)) throw new ServiceError('JOB_NOT_FOUND', { id });
+      return { id, state: 'completed', reasons: [] };
+    }
+    const res = await this.send(OP.getJobAttributes, [attr('job-id', TAG.integer, id), JOB_ATTRIBUTES]);
+    if (res.code === 0x0406) throw new ServiceError('JOB_NOT_FOUND', { id });
+    if (!isSuccess(res.code)) throw new ServiceError('PRINTER_REJECTED', { status: statusName(res.code) });
+    return PrinterService.job(groupOf(res, GROUP.job));
+  }
+
+  /** Jobs are all sent as the same user, so that any of them can be canceled until it is done. */
+  async cancel(id: number, client = 'unknown'): Promise<PrintJob> {
+    this.assertEnabled();
+    if (this.o.dryRun) {
+      if (!this.o.dryRun.data(id)) throw new ServiceError('JOB_NOT_FOUND', { id });
+      throw new ServiceError('JOB_NOT_CANCELABLE', { id });
+    }
+    const res = await this.send(OP.cancelJob, [attr('job-id', TAG.integer, id), attr('requesting-user-name', TAG.name, 'paper')]);
+    if (res.code === 0x0406) throw new ServiceError('JOB_NOT_FOUND', { id });
+    if (res.code === 0x0404) throw new ServiceError('JOB_NOT_CANCELABLE', { id });
+    if (!isSuccess(res.code)) throw new ServiceError('PRINTER_REJECTED', { status: statusName(res.code) });
+    this.o.events.add('info', 'print.canceled', { jobId: id, client });
+    return this.job(id);
+  }
+
   async jobs(): Promise<PrintJob[]> {
     this.assertEnabled();
-    const requested = attr(
-      'requested-attributes', TAG.keyword,
-      'job-id', 'job-state', 'job-state-reasons', 'date-time-at-creation', 'date-time-at-completed', 'job-impressions-completed',
-    );
     const out: PrintJob[] = [];
     for (const which of ['not-completed', 'completed']) {
       let res;
       try {
-        res = await this.ipp.send(OP.getJobs, [attr('which-jobs', TAG.keyword, which), attr('limit', TAG.integer, 20), requested]);
+        res = await this.ipp.send(OP.getJobs, [attr('which-jobs', TAG.keyword, which), attr('limit', TAG.integer, 20), JOB_ATTRIBUTES]);
       } catch (cause) {
         throw new ServiceError('PRINTER_UNREACHABLE', { detail: String((cause as Error).message) }, { cause });
       }
       if (!isSuccess(res.code)) continue;
-      for (const g of res.groups.filter((g) => g.tag === GROUP.job)) {
-        out.push({
-          id: num(g.attrs['job-id']) ?? 0,
-          state: JOB_STATES[num(g.attrs['job-state']) ?? 0] ?? 'unknown',
-          reasons: strs(g.attrs['job-state-reasons']).filter((r) => r !== 'none'),
-          createdAt: str(g.attrs['date-time-at-creation']),
-          completedAt: str(g.attrs['date-time-at-completed']),
-          pages: num(g.attrs['job-impressions-completed']),
-        });
-      }
+      for (const g of res.groups.filter((g) => g.tag === GROUP.job)) out.push(PrinterService.job(g.attrs));
     }
     return out.sort((x, y) => y.id - x.id);
   }

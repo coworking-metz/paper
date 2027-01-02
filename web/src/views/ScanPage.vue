@@ -45,7 +45,7 @@
       </fieldset>
 
       <div class="sticky-actions">
-        <button type="submit" class="btn-scan" :disabled="!scanner?.reachable || scan.isPending.value">
+        <button type="submit" class="btn-scan" :disabled="scan.isPending.value">
           <template v-if="scan.isPending.value"><Spinner />{{ t('scan.running', { seconds }) }}</template>
           <template v-else>{{ t('scan.submit') }}</template>
         </button>
@@ -105,7 +105,7 @@ const caps = computed(() => sources.value[source.value]);
 const adf = computed(() => source.value === 'adf');
 
 const sourceOptions = computed(() =>
-  (['platen', 'adf'] as const).map((v) => ({ value: v, label: t(`scan.source.${v}`), icon: `source-${v}` as const, disabled: scanner.value ? !sources.value[v] : false })),
+  (['platen', 'adf'] as const).map((v) => ({ value: v, label: t(`scan.source.${v}`), icon: `source-${v}` as const, disabled: scanner.value?.reachable ? !sources.value[v] : false })),
 );
 const formatOptions = computed(() =>
   (['pdf', 'jpeg'] as const).map((v) => ({ value: v, label: t(`scan.format.${v}`), disabled: caps.value ? !caps.value.formats.includes(v) : false })),

@@ -2,6 +2,7 @@ import { loadConfig } from './config.ts';
 import { EsclProxy, uscanTxt } from './core/escl-proxy.ts';
 import { EventLog } from './core/events.ts';
 import { IppProxy, dnsSdTxt } from './core/ipp-proxy.ts';
+import { KeptDocuments } from './core/kept-documents.ts';
 import { PrinterService } from './core/printer.ts';
 import { ScannerService } from './core/scanner.ts';
 import { announce } from './dns-sd.ts';
@@ -12,8 +13,9 @@ const cfg = loadConfig();
 const logger = createLogger(cfg.logLevel);
 const events = new EventLog(cfg.logBufferSize, (e) => logEvent(logger, e));
 const common = { timeoutMs: cfg.deviceTimeoutMs, events };
+const dryRun = cfg.printerDryRun ? new KeptDocuments() : undefined;
 const ipp = cfg.sharedPrinter
-  ? new IppProxy({ ...common, deviceUrl: cfg.printerUrl, name: cfg.sharedPrinterName, dryRun: cfg.sharedPrinterDryRun })
+  ? new IppProxy({ ...common, deviceUrl: cfg.printerUrl, name: cfg.sharedPrinterName, dryRun })
   : undefined;
 const escl = cfg.sharedScanner
   ? new EsclProxy({ ...common, deviceUrl: cfg.scannerUrl, name: cfg.sharedScannerName, scanTimeoutMs: cfg.scanTimeoutMs })
@@ -22,10 +24,11 @@ const app = buildApp(
   cfg,
   {
     events,
-    printer: new PrinterService({ ...common, url: cfg.printerUrl }),
-    scanner: new ScannerService({ ...common, url: cfg.scannerUrl, scanTimeoutMs: cfg.scanTimeoutMs }),
+    printer: new PrinterService({ ...common, url: cfg.printerUrl, dryRun }),
+    scanner: new ScannerService({ ...common, url: cfg.scannerUrl, scanTimeoutMs: cfg.scanTimeoutMs, lastPrinted: cfg.scannerDryRun ? () => dryRun?.last() : undefined }),
     ipp,
     escl,
+    dryRun,
   },
   logger,
 );
@@ -49,5 +52,6 @@ events.add('info', 'service.started', {
   scanner: cfg.scannerUrl || 'disabled',
   sharedPrinter: ipp ? cfg.sharedPrinterName : 'disabled',
   sharedScanner: escl ? cfg.sharedScannerName : 'disabled',
-  dryRun: cfg.sharedPrinterDryRun,
+  printerDryRun: cfg.printerDryRun,
+  scannerDryRun: cfg.scannerDryRun,
 });

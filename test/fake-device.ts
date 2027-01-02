@@ -20,6 +20,8 @@ export interface PrintedJob {
   operation: Record<string, unknown[]>;
   attrs: Record<string, unknown[]>;
   data: Buffer;
+  // IPP job-state: 3 pending, 7 canceled, 9 completed
+  state: number;
 }
 
 export interface FakeDeviceOptions {
@@ -129,8 +131,18 @@ export async function startFakeDevice(options: FakeDeviceOptions = {}): Promise<
       if (!o.formats!.includes(format)) return reply(0x040a);
       if (o.acceptingJobs === false) return reply(0x0506);
       const id = nextJobId++;
-      printed.push({ id, format, operation: op, attrs: groupOf(req, GROUP.job), data: req.data });
+      printed.push({ id, format, operation: op, attrs: groupOf(req, GROUP.job), data: req.data, state: 3 });
       return reply(0, [{ tag: GROUP.job, attrs: [attr('job-id', TAG.integer, id), attr('job-uri', TAG.uri, `ipp://${host}/ipp/print/job-${id}`), attr('job-state', TAG.enum, 3)] }]);
+    }
+    if (req.code === OP.getJobAttributes || req.code === OP.cancelJob) {
+      const job = printed.find((j) => j.id === op['job-id']?.[0]);
+      if (!job) return reply(0x0406);
+      if (req.code === OP.cancelJob) {
+        if (job.state >= 7) return reply(0x0404);
+        job.state = 7;
+        return reply(0);
+      }
+      return reply(0, [{ tag: GROUP.job, attrs: [attr('job-id', TAG.integer, job.id), attr('job-state', TAG.enum, job.state), attr('job-name', TAG.name, 'secret.pdf')] }]);
     }
     if (req.code === OP.getJobs) {
       if (op['which-jobs']?.[0] !== 'completed') return reply(0);

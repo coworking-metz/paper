@@ -65,8 +65,6 @@ With `SHARED_PRINTER=true`, paper also shows up on the network as a printer of i
   - In printer attributes: `printer-uri-supported` is paper's own URL, always with its port (a `Host` header without one means 80, while an `ipp://` URI without one means 631), with no TLS (`uri-security-supported` = `none`), and `printer-uuid`, `printer-name`, `printer-info`, `printer-dns-sd-name` are paper's, and `printer-more-info` (the "printer web page" link of client settings) is paper's web page.
   - The answer uses the IPP version of the request, whatever the device answers.
 - **Stable identity:** the UUID is derived from `SHARED_PRINTER_NAME` only, so clients see the same printer after a device change. A client that cached the old capabilities (e.g. duplex) may need the printer removed and added again.
-- **Dry run** (`SHARED_PRINTER_DRY_RUN=true`): nothing is sent to the printer but `Get-Printer-Attributes`, so clients still see the real capabilities. paper answers the job operations itself (`Print-Job`, `Create-Job` + `Send-Document`, `Get-Job-Attributes`, `Get-Jobs`, `Validate-Job`, `Cancel-Job`…: every job is at once `completed`), and any other operation with `server-error-operation-not-supported`. The last 20 documents, 256 MB at most (the newest one always), are kept in memory, with their copies, sides, color and size, and listed in the *Shared printer* panel of the print page (`GET /api/shared/documents`, `GET /api/shared/documents/:id`). Anyone who can open the web page can read them: use it to test, not in production. A restart forgets them.
-  - A document is served for display only when its bytes are a PDF, JPEG or PNG (the client's `document-format` is not trusted); anything else, PWG raster or URF included, is a download.
 - **Errors:**
   - A device that cannot be reached gives `server-error-service-unavailable`, which clients retry; a malformed request gives `client-error-bad-request`.
   - **No double print:** `Print-Job` and `Send-Document` wait up to 10 minutes for the device (`DEVICE_TIMEOUT_S` for the other operations). If the request fails once the connection was open (timeout, reset), the device may have the job: paper answers `server-error-internal-error`, which clients do not retry, and logs `ipp.uncertain`. Only a connection that never opened (refused, host unreachable, connect timeout) gives `server-error-service-unavailable`.
@@ -75,6 +73,17 @@ With `SHARED_PRINTER=true`, paper also shows up on the network as a printer of i
 - mDNS is multicast: `compose.yaml` uses **`network_mode: host`** (Linux host only; Docker Desktop on macOS/Windows does not forward multicast), and the service listens on `PORT` of the host directly. In a VM, its network card must be **bridged** to the LAN (see [Host](#host)).
 - Multicast must reach the clients: see [Bonjour multicast](#why-scanning-from-macos-hangs-on-waiting-for-scanner) above. A paper host on a wire avoids the printer's Wi-Fi power saving, but not Wi-Fi client isolation or multicast filtering.
 - Turn off AirPrint / Bonjour on the physical printer (its web page), or clients see two printers and some will bypass paper.
+
+## Dry run
+
+For tests, not production: anyone who can open the web page can read the documents kept. A restart forgets them.
+
+- **Printer** (`PRINTER_DRY_RUN=true`): nothing is printed, whatever the way in. The printer is still read when it answers (status, capabilities, `Get-Printer-Attributes`).
+  - Print page: the document is checked and converted as usual, and what would have been sent (PDF or PWG raster) is kept instead. With the printer unreachable, the file is kept as uploaded, unchecked and unconverted.
+  - Shared printer: paper answers the job operations itself (`Print-Job`, `Create-Job` + `Send-Document`, `Get-Job-Attributes`, `Get-Jobs`, `Validate-Job`, `Cancel-Job`…: every job is at once `completed`), and any other operation with `server-error-operation-not-supported`. The document is kept as received.
+  - Both share one job numbering. The last 20 documents, 256 MB at most (the newest one always), are kept in memory with their copies, sides, color and size, and listed in the *Kept documents* panel of the print page (`GET /api/dry-run/documents`, `GET /api/dry-run/documents/:id`).
+  - A document is served for display only when its bytes are a PDF, JPEG or PNG (the client's `document-format` is not trusted); anything else, PWG raster or URF included, is a download.
+- **Scanner** (`SCANNER_DRY_RUN=true`, needs `PRINTER_DRY_RUN`): `POST /api/scan` asks nothing of the scanner and returns the last document kept, as kept (its type and page count, whatever the scan settings), or `409 NOTHING_PRINTED` when there is none yet. The scan page still reads the scanner's status and capabilities when it answers, to offer its settings; the scanner may be unreachable, but `SCANNER_URL` must be set. The shared scanner (eSCL) is not affected.
 
 ## Shared scanner (eSCL)
 
@@ -133,7 +142,8 @@ Everything is set through environment variables. See [`.env.example`](.env.examp
 | `SCANNER_URL`      | `http://192.168.20.133/eSCL`         | eSCL endpoint. Empty = scanning disabled. |
 | `SHARED_PRINTER`   | `false`                              | Announce paper on the network as a [shared printer](#shared-printer-ipp). Needs `PRINTER_URL`. |
 | `SHARED_PRINTER_NAME` | `paper`                           | Name of the shared printer on the network, 63 bytes at most (DNS-SD label). |
-| `SHARED_PRINTER_DRY_RUN` | `false`                        | Keep the documents received in memory instead of printing them. |
+| `PRINTER_DRY_RUN`  | `false`                              | Print nothing, from the print page or the shared printer: keep the documents in memory instead. See [Dry run](#dry-run). |
+| `SCANNER_DRY_RUN`  | `false`                              | Scan page only: return the last document kept by the printer dry run instead of scanning. Needs `PRINTER_DRY_RUN`. |
 | `SHARED_SCANNER`   | `false`                              | Announce paper on the network as a [shared scanner](#shared-scanner-escl). Needs `SCANNER_URL`. |
 | `SHARED_SCANNER_NAME` | `paper`                           | Name of the shared scanner on the network, 63 bytes at most. |
 | `MAX_UPLOAD_MB`    | `50`                                 | Maximum size of a file to print. |
@@ -155,10 +165,12 @@ Every error has the same shape: `{ "error": { "code": "ADF_EMPTY", "message": "�
 | ------ | -------------------- | ----------- |
 | `GET`  | `/api/status`        | Printer and scanner state, capabilities, toner, limits. |
 | `POST` | `/api/print`         | `multipart/form-data`: settings (table below), then `file`. Returns `{ jobId, format, converted, message }`. |
+| `GET`  | `/api/print/jobs/:id` | One print job: `{ id, state, reasons, createdAt, completedAt, pages }` (no name nor owner), `state` as IPP's `job-state` (`pending`, `processing`, `completed`, `canceled`…). 404 `JOB_NOT_FOUND`. In dry run, kept documents show as `completed`. |
+| `DELETE` | `/api/print/jobs/:id` | Cancels a print job, whoever sent it (they all go as the same IPP user), and returns it. 409 `JOB_NOT_CANCELABLE` once it is over, and always in dry run. |
 | `POST` | `/api/scan`          | JSON settings (table below). Returns the file (`Content-Disposition: attachment`, `X-Scan-Pages` header). One scan at a time (409 `SCAN_IN_PROGRESS`). |
 | `POST` | `/api/scanner/reset` | Ends abandoned scan jobs that keep the scanner busy. |
 | `GET`  | `/api/jobs`          | Recent print jobs (no names nor owners) and scan jobs. |
-| `GET`  | `/api/shared/documents`, `/api/shared/documents/:id` | Shared printer in dry run only: documents received, then one document. |
+| `GET`  | `/api/dry-run/documents`, `/api/dry-run/documents/:id` | Printer dry run only: documents kept, then one document. |
 | any    | `/eSCL/*` (the device's path) | Shared scanner: eSCL relay. |
 | `GET`  | `/api/logs`          | Service log, translated. |
 | `GET`  | `/api/languages`     | Available languages. |
@@ -230,12 +242,14 @@ TypeScript runs directly on Node 24+ (type stripping), so the server has no buil
 **Front settings:**
 - The settings live in the URL only, never in browser storage: the tab is the route (`/print`, `/scan`), the rest is the query: `lang` and `theme` (`system` = auto\|`light`\|`dark`). Each page ends with a status panel for its device (state, toner or feeder, recent jobs, its part of the service log), refreshed every 10 s. Scan results pile up in the scan page (newest first) as blob URLs, in page memory only: removing one or leaving the page revokes them. JPEG results get a preview; a feeder ZIP is unpacked in the browser (fflate) to preview each page.
 - Defaults are left out of the URL.
+- The print and scan buttons only wait for the request in progress, never for the device status: an unreachable device, or a status that does not answer, still lets the request go, and the API's error shows as a toast. This lets the dry runs work without the devices.
 - The language defaults to the browser's, then to `DEFAULT_LANG`.
 
 ```
 src/core/      business logic, no HTTP: reusable by the future cloud API
   ipp.ts       IPP codec (RFC 8010): decoded form for reading, raw form for relaying + client
   ipp-proxy.ts shared printer: IPP relay to the device, dry run, DNS-SD TXT record
+  kept-documents.ts dry run: documents kept in memory instead of printed, job numbering
   escl-proxy.ts shared scanner: eSCL relay to the device, DNS-SD TXT record
   escl.ts      eSCL client + XML
   printer.ts   capabilities, validation, format selection, printing, jobs

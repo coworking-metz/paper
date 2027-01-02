@@ -3,7 +3,8 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Config } from '../src/config.ts';
 import { EventLog } from '../src/core/events.ts';
-import { IppProxy, KEPT_BYTES, KEPT_DOCUMENTS, dnsSdTxt, stableUuid } from '../src/core/ipp-proxy.ts';
+import { IppProxy, dnsSdTxt, stableUuid } from '../src/core/ipp-proxy.ts';
+import { KEPT_BYTES, KEPT_DOCUMENTS, KeptDocuments } from '../src/core/kept-documents.ts';
 import { GROUP, OP, TAG, attr, collection, decode, decodeRaw, encode, encodeRaw, groupOf } from '../src/core/ipp.ts';
 import { PrinterService } from '../src/core/printer.ts';
 import { ScannerService } from '../src/core/scanner.ts';
@@ -15,20 +16,22 @@ afterEach(() => device?.close());
 
 const PUBLIC = 'ipp://paper.test:3000';
 
-async function setup({ shared = true, dryRun = false, keptBytes = undefined as number | undefined, device: deviceOptions = {} } = {}) {
+async function setup({ shared = true, dryRun = false, scanDryRun = false, keptBytes = undefined as number | undefined, device: deviceOptions = {} } = {}) {
   device = await startFakeDevice(deviceOptions);
   const cfg: Config = {
-    host: '127.0.0.1', port: 0, printerUrl: device.ippUrl, scannerUrl: '', sharedPrinter: shared, sharedPrinterName: 'paper', sharedPrinterDryRun: dryRun, sharedScanner: false, sharedScannerName: 'paper',
+    host: '127.0.0.1', port: 0, printerUrl: device.ippUrl, scannerUrl: '', sharedPrinter: shared, sharedPrinterName: 'paper', printerDryRun: dryRun, scannerDryRun: scanDryRun, sharedScanner: false, sharedScannerName: 'paper',
     maxUploadBytes: 1024 * 1024, deviceTimeoutMs: 2000, scanTimeoutMs: 5000, defaultLang: 'en', logLevel: 'silent', logBufferSize: 50,
   };
   const events = new EventLog(cfg.logBufferSize);
   const common = { timeoutMs: cfg.deviceTimeoutMs, events };
-  const ipp = new IppProxy({ ...common, deviceUrl: cfg.printerUrl, name: cfg.sharedPrinterName, dryRun, keptBytes, documentTimeoutMs: 500 });
+  const kept = dryRun ? new KeptDocuments(keptBytes) : undefined;
+  const ipp = new IppProxy({ ...common, deviceUrl: cfg.printerUrl, name: cfg.sharedPrinterName, dryRun: kept, documentTimeoutMs: 500 });
   const app = buildApp(cfg, {
     events,
-    printer: new PrinterService({ ...common, url: cfg.printerUrl }),
-    scanner: new ScannerService({ ...common, url: '', scanTimeoutMs: cfg.scanTimeoutMs }),
+    printer: new PrinterService({ ...common, url: cfg.printerUrl, dryRun: kept }),
+    scanner: new ScannerService({ ...common, url: scanDryRun ? device.esclUrl : '', scanTimeoutMs: cfg.scanTimeoutMs, lastPrinted: scanDryRun ? () => kept?.last() : undefined }),
     ipp: shared ? ipp : undefined,
+    dryRun: kept,
   });
   const send = async (code: number, operation: ReturnType<typeof attr>[], job: ReturnType<typeof attr>[] = [], data?: Buffer) => {
     const groups: { tag: number; attrs: ReturnType<typeof attr>[] }[] = [{
@@ -183,25 +186,27 @@ describe('IPP proxy', () => {
   });
 
   it('keeps and serves no document outside dry run', async () => {
-    const { app, ipp, send } = await setup();
+    const { app, send } = await setup();
     await send(OP.printJob, [attr('document-format', TAG.mimeMediaType, 'application/pdf')], [], await makePdf());
     expect(device!.printed).toHaveLength(1);
-    expect(ipp.received()).toEqual([]);
-    expect((await app.inject({ url: '/api/shared/documents' })).statusCode).toBe(404);
-    expect((await app.inject({ url: '/api/shared/documents/1' })).statusCode).toBe(404);
+    expect((await app.inject({ url: '/api/status' })).json().dryRun).toEqual({ enabled: false });
+    expect((await app.inject({ url: '/api/dry-run/documents' })).statusCode).toBe(404);
+    expect((await app.inject({ url: '/api/dry-run/documents/1' })).statusCode).toBe(404);
   });
 
   it('is not announced in the status, nor its documents served, when disabled', async () => {
     const { app } = await setup({ shared: false });
     expect((await app.inject({ url: '/api/status' })).json().sharedPrinter).toEqual({ enabled: false });
-    expect((await app.inject({ url: '/api/shared/documents' })).statusCode).toBe(404);
+    expect((await app.inject({ url: '/api/dry-run/documents' })).statusCode).toBe(404);
   });
 });
 
 describe('IPP proxy, dry run', () => {
   it('keeps Print-Job documents in memory instead of printing them, and serves them back', async () => {
     const { app, send, events } = await setup({ dryRun: true });
-    expect((await app.inject({ url: '/api/status' })).json().sharedPrinter).toEqual({ enabled: true, name: 'paper', dryRun: true, kept: KEPT_DOCUMENTS, keptBytes: KEPT_BYTES });
+    const status = (await app.inject({ url: '/api/status' })).json();
+    expect(status.sharedPrinter).toEqual({ enabled: true, name: 'paper', dryRun: true });
+    expect(status.dryRun).toEqual({ enabled: true, kept: KEPT_DOCUMENTS, keptBytes: KEPT_BYTES });
     const pdf = await makePdf();
     const { msg } = await send(
       OP.printJob,
@@ -213,24 +218,41 @@ describe('IPP proxy, dry run', () => {
     expect(groupOf(msg!, GROUP.job)).toMatchObject({ 'job-id': [1], 'job-uri': [`${PUBLIC}/ipp/print/1`], 'job-state': [9] });
     expect(device!.printed).toHaveLength(0);
 
-    const list = (await app.inject({ url: '/api/shared/documents' })).json();
+    const list = (await app.inject({ url: '/api/dry-run/documents' })).json();
     expect(list).toEqual([{
       id: 1, jobId: 1, time: expect.any(String), format: 'application/pdf', bytes: pdf.length,
       copies: 3, sides: 'two-sided-long-edge', color: 'monochrome', media: 'iso_a4_210x297mm',
     }]);
-    const doc = await app.inject({ url: '/api/shared/documents/1' });
+    const doc = await app.inject({ url: '/api/dry-run/documents/1' });
     expect(doc.headers['content-type']).toBe('application/pdf');
     expect(doc.headers['content-disposition']).toBe('inline; filename="paper-1.pdf"');
     expect(doc.rawPayload.equals(pdf)).toBe(true);
-    expect((await app.inject({ url: '/api/shared/documents/9' })).statusCode).toBe(404);
+    expect((await app.inject({ url: '/api/dry-run/documents/9' })).statusCode).toBe(404);
     expect(events.list()[0]).toMatchObject({ event: 'ipp.dryRun', params: { jobId: 1, format: 'application/pdf', bytes: pdf.length, client: '192.168.1.42' } });
     expect(JSON.stringify(events.list())).not.toContain('salaries');
+  });
+
+  it('answers a scan with the last document printed when the scan is a dry run too', async () => {
+    const { app, send, events } = await setup({ dryRun: true, scanDryRun: true });
+    const scan = () => app.inject({ method: 'POST', url: '/api/scan', payload: { source: 'platen', format: 'jpeg', color: 'color', resolution: 300 } });
+    expect((await scan()).json().error.code).toBe('NOTHING_PRINTED');
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0]);
+    const pdf = await makePdf();
+    await send(OP.printJob, [attr('document-format', TAG.mimeMediaType, 'image/jpeg')], [], jpeg);
+    await send(OP.printJob, [attr('document-format', TAG.mimeMediaType, 'application/pdf')], [], pdf);
+    const res = await scan();
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('application/pdf');
+    expect(res.headers['content-disposition']).toMatch(/^attachment; filename="scan-[\d-]+\.pdf"$/);
+    expect(res.headers['x-scan-pages']).toBe('1');
+    expect(res.rawPayload.equals(pdf)).toBe(true);
+    expect(events.list()[0]).toMatchObject({ event: 'scan.dryRun', params: { pages: 1, bytes: pdf.length } });
   });
 
   it('serves a document of unknown type as a download only', async () => {
     const { app, send } = await setup({ dryRun: true });
     await send(OP.printJob, [attr('document-format', TAG.mimeMediaType, 'text/html')], [], Buffer.from('<script>alert(1)</script>'));
-    const doc = await app.inject({ url: '/api/shared/documents/1' });
+    const doc = await app.inject({ url: '/api/dry-run/documents/1' });
     expect(doc.headers['content-type']).toBe('application/octet-stream');
     expect(doc.headers['content-disposition']).toBe('attachment; filename="paper-1.bin"');
   });
@@ -248,7 +270,7 @@ describe('IPP proxy, dry run', () => {
     expect((await send(OP.getJobs, [])).msg!.groups.filter((g) => g.tag === GROUP.job)).toHaveLength(0);
     expect((await send(OP.validateJob, [])).msg!.code).toBe(0);
     expect((await send(0x003c, [])).msg!.code).toBe(0x0501);
-    expect((await app.inject({ url: '/api/shared/documents' })).json()).toMatchObject([{ id: 1, jobId: id, format: 'image/jpeg' }]);
+    expect((await app.inject({ url: '/api/dry-run/documents' })).json()).toMatchObject([{ id: 1, jobId: id, format: 'image/jpeg' }]);
     expect(device!.printed).toHaveLength(0);
   });
 
@@ -262,7 +284,7 @@ describe('IPP proxy, dry run', () => {
   it(`keeps the last ${KEPT_DOCUMENTS} documents only`, async () => {
     const { app, send } = await setup({ dryRun: true });
     for (let i = 0; i <= KEPT_DOCUMENTS; i++) await send(OP.printJob, [], [], Buffer.from([i]));
-    const list = (await app.inject({ url: '/api/shared/documents' })).json();
+    const list = (await app.inject({ url: '/api/dry-run/documents' })).json();
     expect(list).toHaveLength(KEPT_DOCUMENTS);
     expect(list[0].id).toBe(KEPT_DOCUMENTS + 1);
     expect(list.at(-1).id).toBe(2);
@@ -271,9 +293,9 @@ describe('IPP proxy, dry run', () => {
   it('keeps the documents within a total size, the newest one always', async () => {
     const { app, send } = await setup({ dryRun: true, keptBytes: 10 });
     for (let i = 0; i < 3; i++) await send(OP.printJob, [], [], Buffer.alloc(4, i));
-    expect((await app.inject({ url: '/api/shared/documents' })).json().map((d: { id: number }) => d.id)).toEqual([3, 2]);
+    expect((await app.inject({ url: '/api/dry-run/documents' })).json().map((d: { id: number }) => d.id)).toEqual([3, 2]);
     await send(OP.printJob, [], [], Buffer.alloc(20));
-    expect((await app.inject({ url: '/api/shared/documents' })).json().map((d: { id: number }) => d.id)).toEqual([4]);
-    expect((await app.inject({ url: '/api/status' })).json().sharedPrinter.keptBytes).toBe(10);
+    expect((await app.inject({ url: '/api/dry-run/documents' })).json().map((d: { id: number }) => d.id)).toEqual([4]);
+    expect((await app.inject({ url: '/api/status' })).json().dryRun.keptBytes).toBe(10);
   });
 });

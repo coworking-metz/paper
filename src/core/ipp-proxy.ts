@@ -5,6 +5,7 @@ import {
   GROUP, IppClient, OP, TAG, attr, decodeRaw, encodeRaw, groupOf, isSuccess, rawAttr, statusName, toHttpUrl,
   type IppValue, type RawAttribute, type RawMessage,
 } from './ipp.ts';
+import type { KeptDocuments } from './kept-documents.ts';
 import { str, strs } from './printer.ts';
 
 export interface IppProxyOptions {
@@ -12,33 +13,16 @@ export interface IppProxyOptions {
   name: string;
   timeoutMs: number;
   events: EventLog;
-  dryRun?: boolean;
+  dryRun?: KeptDocuments;
   documentTimeoutMs?: number;
-  keptBytes?: number;
 }
 
 export interface SharedPrinterStatus {
   enabled: boolean;
   name?: string;
   dryRun?: boolean;
-  kept?: number;
-  keptBytes?: number;
 }
 
-export interface ReceivedDocument {
-  id: number;
-  jobId: number;
-  time: string;
-  format: string;
-  bytes: number;
-  copies?: number;
-  sides?: string;
-  color?: string;
-  media?: string;
-}
-
-export const KEPT_DOCUMENTS = 20;
-export const KEPT_BYTES = 256 * 1024 * 1024;
 const DOCUMENT_TIMEOUT_MS = 10 * 60_000;
 const NOT_SENT = new Set(['ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'EHOSTDOWN', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']);
 
@@ -98,10 +82,6 @@ export class IppProxy {
   readonly path: string;
   private readonly o: IppProxyOptions;
   private readonly deviceOrigin: string;
-  private readonly keptBytes: number;
-  private readonly documents: (ReceivedDocument & { data: Buffer })[] = [];
-  private lastJobId = 0;
-  private lastDocumentId = 0;
 
   constructor(o: IppProxyOptions) {
     this.o = o;
@@ -109,7 +89,6 @@ export class IppProxy {
     const u = new URL(o.deviceUrl);
     this.path = u.pathname;
     this.deviceOrigin = `ipp://${u.hostname}:${u.port || (u.protocol === 'http:' ? '80' : '631')}`;
-    this.keptBytes = o.keptBytes ?? KEPT_BYTES;
   }
 
   async printerAttributes(): Promise<Record<string, IppValue[]>> {
@@ -120,15 +99,7 @@ export class IppProxy {
   }
 
   status(): SharedPrinterStatus {
-    return this.o.dryRun ? { enabled: true, name: this.o.name, dryRun: true, kept: KEPT_DOCUMENTS, keptBytes: this.keptBytes } : { enabled: true, name: this.o.name, dryRun: false };
-  }
-
-  received(): ReceivedDocument[] {
-    return this.documents.map(({ data: _data, ...d }) => d).toReversed();
-  }
-
-  receivedData(id: number): Buffer | undefined {
-    return this.documents.find((d) => d.id === id)?.data;
+    return { enabled: true, name: this.o.name, dryRun: Boolean(this.o.dryRun) };
   }
 
   async handle(body: Buffer, publicUrl: string, client = 'unknown'): Promise<Buffer> {
@@ -138,7 +109,7 @@ export class IppProxy {
     } catch {
       return this.reply({ version: Buffer.from([2, 0]), requestId: 0 }, 0x0400);
     }
-    if (this.o.dryRun && req.code !== OP.getPrinterAttributes) return this.simulate(req, publicUrl, client);
+    if (this.o.dryRun && req.code !== OP.getPrinterAttributes) return this.simulate(this.o.dryRun, req, publicUrl, client);
     const withDocument = req.code === OP.printJob || req.code === OP.sendDocument;
     let res: RawMessage;
     try {
@@ -189,7 +160,7 @@ export class IppProxy {
     this.o.events.add('info', 'ipp.submitted', { jobId, format, bytes: req.data.length, client });
   }
 
-  private simulate(req: RawMessage, publicUrl: string, client: string): Buffer {
+  private simulate(kept: KeptDocuments, req: RawMessage, publicUrl: string, client: string): Buffer {
     const job = (id: number): RawMessage['groups'][number] => ({
       tag: GROUP.job,
       attrs: [
@@ -202,26 +173,26 @@ export class IppProxy {
     const targetJob = () => {
       const id = rawValue(req, GROUP.operation, 'job-id');
       const n = id?.length === 4 ? id.readInt32BE(0) : Number(rawValue(req, GROUP.operation, 'job-uri')?.toString('utf8').match(/(\d+)$/)?.[1] ?? 0);
-      return n >= 1 && n <= this.lastJobId ? n : undefined;
+      return kept.hasJob(n) ? n : undefined;
     };
     switch (req.code) {
       case OP.printJob: {
-        const id = ++this.lastJobId;
-        this.keep(req, id, client);
+        const id = kept.newJobId();
+        this.keep(kept, req, id, client);
         return this.reply(req, 0, [job(id)]);
       }
       case OP.createJob:
-        return this.reply(req, 0, [job(++this.lastJobId)]);
+        return this.reply(req, 0, [job(kept.newJobId())]);
       case OP.sendDocument:
       case OP.getJobAttributes: {
         const id = targetJob();
         if (!id) return this.reply(req, 0x0406);
-        if (req.code === OP.sendDocument) this.keep(req, id, client);
+        if (req.code === OP.sendDocument) this.keep(kept, req, id, client);
         return this.reply(req, 0, [job(id)]);
       }
       case OP.getJobs: {
         const completed = rawValue(req, GROUP.operation, 'which-jobs')?.toString('utf8') === 'completed';
-        return this.reply(req, 0, completed ? [...new Set(this.received().map((d) => d.jobId))].map(job) : []);
+        return this.reply(req, 0, completed ? [...new Set(kept.list().map((d) => d.jobId))].map(job) : []);
       }
       case OP.validateJob:
       case OP.cancelJob:
@@ -233,26 +204,20 @@ export class IppProxy {
     }
   }
 
-  private keep(req: RawMessage, jobId: number, client: string): void {
+  private keep(kept: KeptDocuments, req: RawMessage, jobId: number, client: string): void {
     if (!req.data.length) return;
     const text = (group: number, name: string) => rawValue(req, group, name)?.toString('utf8');
     const copies = rawValue(req, GROUP.job, 'copies');
-    const doc = {
-      id: ++this.lastDocumentId,
+    const format = text(GROUP.operation, 'document-format') ?? 'application/octet-stream';
+    kept.keep(req.data, {
       jobId,
-      time: new Date().toISOString(),
-      format: text(GROUP.operation, 'document-format') ?? 'application/octet-stream',
-      bytes: req.data.length,
+      format,
       copies: copies?.length === 4 ? copies.readInt32BE(0) : undefined,
       sides: text(GROUP.job, 'sides'),
       color: text(GROUP.job, 'print-color-mode'),
       media: text(GROUP.job, 'media'),
-      data: req.data,
-    };
-    this.documents.push(doc);
-    let total = this.documents.reduce((sum, d) => sum + d.bytes, 0);
-    while (this.documents.length > 1 && (this.documents.length > KEPT_DOCUMENTS || total > this.keptBytes)) total -= this.documents.shift()!.bytes;
-    this.o.events.add('info', 'ipp.dryRun', { jobId, format: doc.format, bytes: doc.bytes, client });
+    });
+    this.o.events.add('info', 'ipp.dryRun', { jobId, format, bytes: req.data.length, client });
   }
 
   private reply(req: Pick<RawMessage, 'version' | 'requestId'>, status: number, groups: RawMessage['groups'] = []): Buffer {

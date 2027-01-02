@@ -2,7 +2,7 @@ import { useQuery, type UseQueryOptions } from '@tanstack/vue-query';
 import { computed, ref, watch, type Ref } from 'vue';
 import { getJson } from '@/api';
 import { i18n } from '@/i18n';
-import type { EsclJob, LogEvent, PrintJob, ReceivedDocument, Status } from '@/types';
+import type { EsclJob, KeptDocument, LogEvent, PrintJob, Status } from '@/types';
 
 const REFRESH_INTERVAL = 10_000;
 
@@ -32,10 +32,10 @@ export const useLogs = () =>
     refetchInterval: REFRESH_INTERVAL,
   });
 
-export const useReceivedDocuments = (enabled: Ref<boolean>) =>
+export const useKeptDocuments = (enabled: Ref<boolean>) =>
   useAppQuery({
-    queryKey: ['shared-documents'],
-    queryFn: () => getJson<ReceivedDocument[]>('/api/shared/documents'),
+    queryKey: ['dry-run-documents'],
+    queryFn: () => getJson<KeptDocument[]>('/api/dry-run/documents'),
     refetchInterval: REFRESH_INTERVAL,
     enabled,
   });

@@ -56,6 +56,7 @@
                 <th class="px-2 py-2 font-medium">{{ t('diagnostics.jobs.state') }}</th>
                 <th class="px-2 py-2 font-medium">{{ t('diagnostics.jobs.created') }}</th>
                 <th class="px-2 py-2 text-right font-medium">{{ t('diagnostics.jobs.pages') }}</th>
+                <th class="px-2 py-2"><span class="sr-only">{{ t('diagnostics.jobs.actions') }}</span></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -64,6 +65,17 @@
                 <td class="px-2 py-2">{{ tOr(`job.${j.state}`, j.state) }}</td>
                 <td class="px-2 py-2">{{ formatTime(j.createdAt, true) }}</td>
                 <td class="px-2 py-2 text-right tabular-nums">{{ j.pages ?? '—' }}</td>
+                <td class="px-2 py-1 text-right">
+                  <button
+                    v-if="ACTIVE_JOB_STATES.includes(j.state)"
+                    type="button"
+                    class="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+                    :class="cancel.isPending.value && cancel.variables.value === j.id && 'pointer-events-none opacity-50'"
+                    @click="cancel.mutate(j.id)"
+                  >
+                    {{ t('diagnostics.jobs.cancel') }}
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -78,8 +90,11 @@
 </template>
 
 <script setup lang="ts">
+import { useMutation, useQueryClient } from '@tanstack/vue-query';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { api } from '@/api';
+import { notify } from '@/notify';
 import { formatTime, reason } from '@/format';
 import { tOr } from '@/i18n';
 import { useJobs, useStatus } from '@/queries';
@@ -94,5 +109,15 @@ const { data: status, errorText: statusError, isFetching: statusFetching, isInit
 const { data: jobs, errorText: jobsError, isFetching: jobsFetching, isInitialLoading: jobsPending, refetch: refetchJobs } = useJobs();
 
 const printer = computed(() => status.value?.printer);
+
+// a job can be canceled until it is over, whoever sent it
+const ACTIVE_JOB_STATES = ['pending', 'pending-held', 'processing', 'processing-stopped'];
+const queryClient = useQueryClient();
+const cancel = useMutation({
+  mutationFn: async (id: number) => (await api(`/api/print/jobs/${id}`, { method: 'DELETE' })).json(),
+  onSuccess: (_job, id) => notify.success(t('diagnostics.jobs.canceled', { id })),
+  onError: (e) => notify.error(t('diagnostics.jobs.cancelFailed'), e.message),
+  onSettled: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+});
 const tone = computed<Tone>(() => (printer.value?.state === 'idle' ? 'ok' : printer.value?.state === 'processing' ? 'busy' : 'bad'));
 </script>
